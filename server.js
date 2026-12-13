@@ -7,7 +7,7 @@ const cors = require('cors');
 const path = require('path');
 const multer = require('multer');
 
-const { uploadFileToDrive, getDriveFileMetadata, searchDriveByIqama } = require('./services/googleDriveService');
+const { uploadFileToDrive, getDriveFileMetadata, searchDriveByIqama, initDriveClient } = require('./services/googleDriveService');
 const {
   initDb,
   queryEmployees,
@@ -554,6 +554,22 @@ app.get('/api/documents/employee/:employeeId', async (req, res) => {
     res.json({ success: true, count: docs.length, documents: docs });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/documents/proxy-image/:fileId', async (req, res) => {
+  try {
+    const drive = initDriveClient();
+    if (!drive) return res.status(503).json({ error: 'Drive client not available' });
+    const fileId = req.params.fileId;
+    const metaRes = await drive.files.get({ fileId, fields: 'mimeType,name' });
+    const mimeType = metaRes.data.mimeType || 'application/octet-stream';
+    const dlRes = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'stream' });
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    dlRes.data.pipe(res);
+  } catch (err) {
+    res.status(404).json({ error: err.message });
   }
 });
 
