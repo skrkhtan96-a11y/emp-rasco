@@ -22,6 +22,7 @@ const {
   getDocuments,
   getDocumentsByEmployeeId,
   saveDocument,
+  upsertDocument,
   getUsers,
   getUserByUsername,
   saveUser,
@@ -438,6 +439,112 @@ app.post('/api/documents/upload', upload.single('file'), async (req, res) => {
   } catch (err) {
     console.error('❌ Document upload error:', err.message);
     res.status(500).json({ success: false, error: err.message || 'تعذر رفع المستند. يرجى إعادة المحاولة.' });
+  }
+});
+
+app.post('/api/documents/upload-base64', async (req, res) => {
+  try {
+    const { employeeId, docType, imageBase64, mimeType, expiryDate, documentNumber } = req.body;
+
+    const VALID_DOC_TYPES = ['Iqama', 'Passport', 'Driving License', 'PersonalPhoto'];
+    const VALID_MIME = ['image/jpeg', 'image/png'];
+
+    if (!employeeId || !docType || !imageBase64 || !mimeType) {
+      return res.status(400).json({ success: false, error: 'الحقول المطلوبة: employeeId, docType, imageBase64, mimeType' });
+    }
+    if (!VALID_DOC_TYPES.includes(docType)) {
+      return res.status(400).json({ success: false, error: `docType غير صالح. الأنواع المسموح بها: ${VALID_DOC_TYPES.join(', ')}` });
+    }
+    if (!VALID_MIME.includes(mimeType)) {
+      return res.status(400).json({ success: false, error: 'mimeType يجب أن يكون image/jpeg أو image/png' });
+    }
+    if (docType !== 'PersonalPhoto' && !expiryDate) {
+      return res.status(400).json({ success: false, error: `expiryDate مطلوب لنوع المستند: ${docType}` });
+    }
+    if (expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+      return res.status(400).json({ success: false, error: 'expiryDate يجب أن يكون بصيغة YYYY-MM-DD' });
+    }
+
+    const emp = await getEmployeeById(employeeId);
+    if (!emp) {
+      return res.status(404).json({ success: false, error: 'الموظف غير موجود' });
+    }
+
+    const fileBuffer = Buffer.from(imageBase64, 'base64');
+    const ext = mimeType === 'image/png' ? 'png' : 'jpg';
+    const originalName = `${docType}_${emp.iqamaNumber || emp.id}.${ext}`;
+
+    const driveRes = await uploadFileToDrive({
+      employeeId: emp.id,
+      employeeName: emp.name,
+      iqamaNumber: emp.iqamaNumber,
+      docType,
+      fileBuffer,
+      originalName,
+      mimeType
+    });
+
+    const uploadedByName = req.body.uploadedByName || req.headers['x-user-name'] || 'Claude MCP';
+    const uploadedByRole = req.body.uploadedByRole || req.headers['x-user-role-label'] || 'MCP';
+
+    const savedDoc = await upsertDocument({
+      fileId: driveRes.fileId,
+      employeeId: emp.id,
+      iqamaNumber: emp.iqamaNumber,
+      employeeName: emp.name,
+      docType,
+      storedFileName: driveRes.storedFileName,
+      originalFileName: driveRes.originalFileName,
+      folderName: driveRes.folderName,
+      folderId: driveRes.folderId,
+      mimeType: driveRes.mimeType,
+      fileSize: driveRes.fileSize,
+      webViewLink: driveRes.webViewLink,
+      uploadedByName,
+      uploadedByRole
+    });
+
+    // Update the matching expiry/number field on the employee record
+    const empUpdate = {};
+    if (docType === 'Iqama' && expiryDate) empUpdate.iqamaExpiryDate = expiryDate;
+    if (docType === 'Passport' && expiryDate) {
+      empUpdate.passportExpiryDate = expiryDate;
+      if (documentNumber) empUpdate.passportNumber = documentNumber;
+    }
+    if (docType === 'Driving License' && expiryDate) empUpdate.drivingLicenseExpiryDate = expiryDate;
+
+    // Recalculate completion status (required docs: Iqama + Passport)
+    const allDocs = await getDocumentsByEmployeeId(emp.id);
+    const docTypes = new Set(allDocs.map(d => d.docType));
+    const isComplete = ['Iqama', 'Passport'].every(t => docTypes.has(t));
+    if (isComplete && emp.status !== 'مكتمل') {
+      empUpdate.status = 'مكتمل';
+      empUpdate.portalStatus = 'تم الاستكمال';
+    }
+
+    const updatedEmp = Object.keys(empUpdate).length > 0
+      ? await updateEmployee(emp.id, empUpdate)
+      : emp;
+
+    await addActivityLog({
+      action: 'تحديث مستند',
+      employeeId: emp.id,
+      userName: uploadedByName,
+      details: `تم تحديث (${docType}) للموظف ${emp.name}${expiryDate ? ` - تاريخ الانتهاء: ${expiryDate}` : ''} - المصدر: MCP/Claude`,
+      source: 'MCP'
+    });
+
+    res.json({
+      success: true,
+      message: `تم تحديث مستند ${docType} بنجاح`,
+      document: savedDoc,
+      employee: updatedEmp,
+      isComplete
+    });
+
+  } catch (err) {
+    console.error('❌ Document upload-base64 error:', err.message);
+    res.status(500).json({ success: false, error: err.message || 'تعذر رفع المستند' });
   }
 });
 
