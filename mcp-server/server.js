@@ -551,25 +551,36 @@ function buildMcpServer() {
   });
 
   server.registerTool('update_employee_document', {
-    title: 'Upload or replace an employee document',
-    description: 'Uploads (or replaces) a document image for one employee — Iqama, Passport, Driving License, or PersonalPhoto — and updates the matching expiry date on their employee profile. With dryRun:true (the default) only validates inputs and returns a preview of what would change; nothing is written. Set dryRun:false to commit. The system stores one document per type per employee (upsert).',
+    title: 'Upload or replace an employee document, or update expiry date only',
+    description: 'Two modes: (1) IMAGE UPLOAD — provide imageBase64+mimeType to upload/replace a document image and update the matching expiry date. (2) METADATA ONLY — omit imageBase64 to update just the expiry date or document number without touching the existing image. Both modes support dryRun:true (default) for a safe preview before committing. The system stores one document per type per employee (upsert).',
     inputSchema: {
       employeeId: z.string().describe('Employee ID or Iqama number'),
       docType: z.enum(['Iqama', 'Passport', 'Driving License', 'PersonalPhoto']),
-      imageBase64: z.string().describe('Base64-encoded image bytes (JPEG or PNG only)'),
-      mimeType: z.enum(['image/jpeg', 'image/png']),
+      imageBase64: z.string().optional()
+        .describe('Base64-encoded image bytes (JPEG or PNG). Omit to update expiry/number only without replacing the existing image.'),
+      mimeType: z.enum(['image/jpeg', 'image/png']).optional()
+        .describe('Required when imageBase64 is provided'),
       expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
         .describe('Required for Iqama, Passport, Driving License — format YYYY-MM-DD'),
       documentNumber: z.string().optional()
         .describe('Passport number or driving license number'),
       dryRun: z.boolean().optional().default(true)
-        .describe('true (default) = preview only, nothing written; false = commit the upload')
+        .describe('true (default) = preview only, nothing written; false = commit')
     }
   }, async ({ employeeId, docType, imageBase64, mimeType, expiryDate, documentNumber, dryRun = true }) => {
-    // Validate required expiryDate up-front before hitting the backend
-    if (docType !== 'PersonalPhoto' && !expiryDate) {
+    const hasImage = !!imageBase64;
+
+    // Validate: image upload requires mimeType
+    if (hasImage && !mimeType) {
       return {
-        content: [{ type: 'text', text: JSON.stringify({ error: `expiryDate مطلوب لنوع المستند: ${docType}` }) }],
+        content: [{ type: 'text', text: JSON.stringify({ error: 'mimeType مطلوب عند إرسال imageBase64' }) }],
+        isError: true
+      };
+    }
+    // Validate: non-photo docs need an expiryDate (image mode) or at least expiryDate/documentNumber (metadata mode)
+    if (docType !== 'PersonalPhoto' && !expiryDate && !documentNumber) {
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ error: `يجب توفير expiryDate أو documentNumber لنوع المستند: ${docType}` }) }],
         isError: true
       };
     }
@@ -598,17 +609,17 @@ function buildMcpServer() {
       employee: emp.name,
       employeeId: emp.id,
       docType,
-      action: existingDoc ? 'replace_existing' : 'new_upload',
+      mode: hasImage ? (existingDoc ? 'replace_image' : 'new_upload') : 'metadata_only',
       existingDocument: existingDoc
         ? { uploadedAt: existingDoc.uploadedAt, uploadedByName: existingDoc.uploadedByName || '—' }
         : null,
-      expiryDateChange: expiryField
-        ? { field: expiryField, oldValue: emp[expiryField] || null, newValue: expiryDate || null }
+      expiryDateChange: (expiryField && expiryDate)
+        ? { field: expiryField, oldValue: emp[expiryField] || null, newValue: expiryDate }
         : null,
       documentNumberChange: (docType === 'Passport' && documentNumber)
         ? { field: 'passportNumber', oldValue: emp.passportNumber || null, newValue: documentNumber }
         : null,
-      imageSizeBytes: Math.round((imageBase64.length * 3) / 4),
+      imageSizeBytes: hasImage ? Math.round((imageBase64.length * 3) / 4) : null,
       willBeCommitted: !dryRun
     };
 
@@ -621,35 +632,44 @@ function buildMcpServer() {
       };
     }
 
-    // Commit — call the backend upload-base64 endpoint
-    const result = await backendPost('/api/documents/upload-base64', {
-      employeeId: emp.id,
-      docType,
-      imageBase64,
-      mimeType,
-      expiryDate,
-      documentNumber,
-      uploadedByName: 'Claude MCP',
-      uploadedByRole: 'MCP'
-    });
+    let updatedEmp, updatedDoc;
 
-    const updatedEmp = summarizeEmployee(result.employee || empResult.employee);
-    const updatedDocs = [...existingDocs.filter(d => d.docType !== docType), result.document].filter(Boolean);
-    const missing = missingDocTypesFor(updatedDocs);
-
-    return {
-      content: [{
-        type: 'text',
-        text: JSON.stringify({
-          success: true,
-          committed: true,
-          employee: updatedEmp,
-          document: summarizeDocument(result.document),
-          isComplete: missing.length === 0,
-          missingRequiredDocuments: missing
-        }, null, 2)
-      }]
-    };
+    if (hasImage) {
+      // Image upload mode — calls the full upload-base64 endpoint
+      const result = await backendPost('/api/documents/upload-base64', {
+        employeeId: emp.id,
+        docType,
+        imageBase64,
+        mimeType,
+        expiryDate,
+        documentNumber,
+        uploadedByName: 'Claude MCP',
+        uploadedByRole: 'MCP'
+      });
+      updatedEmp = summarizeEmployee(result.employee || empResult.employee);
+      updatedDoc = result.document;
+      const updatedDocs = [...existingDocs.filter(d => d.docType !== docType), updatedDoc].filter(Boolean);
+      const missing = missingDocTypesFor(updatedDocs);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({ success: true, committed: true, mode: 'image_upload', employee: updatedEmp, document: summarizeDocument(updatedDoc), isComplete: missing.length === 0, missingRequiredDocuments: missing }, null, 2)
+        }]
+      };
+    } else {
+      // Metadata-only mode — PATCH employee fields without touching the Drive file
+      const patch = {};
+      if (expiryField && expiryDate) patch[expiryField] = expiryDate;
+      if (docType === 'Passport' && documentNumber) patch.passportNumber = documentNumber;
+      const patchResult = await backendPatch(`/api/employees/${encodeURIComponent(emp.id)}`, patch);
+      updatedEmp = summarizeEmployee(patchResult.employee || empResult.employee);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({ success: true, committed: true, mode: 'metadata_only', employee: updatedEmp, updated: patch }, null, 2)
+        }]
+      };
+    }
   });
 
   return server;
