@@ -2,11 +2,28 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>نظام إدارة وثائق الموظفين | RASSCO - شركة راس السعودية المحدودة</title>
+
+  <!-- PWA: installable "Add to Home Screen" app on mobile, opens full-screen without
+       the browser address bar (display: standalone in the manifest). -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#14B8A6">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RASSCO HR">
+
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- The free xlsx build above (used elsewhere in this page to READ imported Excel
+       files) cannot write cell colors or hyperlinks — that's a Pro-only feature of
+       SheetJS. ExcelJS is used only for the branded Excel EXPORT (see
+       buildBrandedExcelWorkbook in app.js), which needs real styling + clickable links. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 </head>
 <body>
 
@@ -24,11 +41,13 @@
       <p class="login-subtitle">شركة راس السعودية المحدودة (RAS SAUDI COMPANY LTD)</p>
 
       <form id="loginForm" onsubmit="handleLogin(event)">
-        
+
+        <div id="loginError" style="display:none; background:#FEE2E2; color:#B91C1C; border:1px solid #FCA5A5; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:13px; font-weight:600; text-align:center;"></div>
+
         <div class="login-form-group">
           <label>اسم المستخدم / البريد الإلكتروني:</label>
           <div class="input-with-icon">
-            <input type="email" id="loginEmail" value="admin@rassco.com.sa" required placeholder="name@rassco.com.sa">
+            <input type="text" id="loginEmail" value="admin" required placeholder="admin أو name@rassco.com.sa">
             <i class="fa-solid fa-envelope input-icon"></i>
           </div>
         </div>
@@ -36,23 +55,8 @@
         <div class="login-form-group">
           <label>كلمة المرور:</label>
           <div class="input-with-icon">
-            <input type="password" value="••••••••" required placeholder="كلمة المرور">
+            <input type="password" id="loginPassword" value="" required placeholder="كلمة المرور">
             <i class="fa-solid fa-lock input-icon"></i>
-          </div>
-        </div>
-
-        <div class="login-form-group">
-          <label>الدور والصلاحية (محاكاة التجربة):</label>
-          <div class="input-with-icon">
-            <select id="loginRole">
-              <option value="Super Admin">المدير العام (Super Admin - جميع المناطق)</option>
-              <option value="HR Admin">مدير الموارد البشرية (HR Admin)</option>
-              <option value="Regional Supervisor">مشرف المنطقة (Regional Supervisor - القصيم)</option>
-              <option value="Project Manager">مدير مشروع (Project Manager - النمر)</option>
-              <option value="Viewer">مستخدم للعرض فقط (Viewer)</option>
-            </select>
-            <i class="fa-solid fa-user-shield input-icon"></i>
-            <i class="fa-solid fa-chevron-down select-arrow"></i>
           </div>
         </div>
 
@@ -84,9 +88,6 @@
         <li class="nav-item active" data-view="dashboard" onclick="closeMobileSidebar()">
           <a href="#"><span class="nav-icon"><i class="fa-solid fa-chart-pie"></i></span> لوحة التحكم</a>
         </li>
-        <li class="nav-item" data-view="supervisors" onclick="closeMobileSidebar()">
-          <a href="#"><span class="nav-icon"><i class="fa-solid fa-bars-progress"></i></span> متابعة إنجاز المشرفين</a>
-        </li>
         <li class="nav-item" data-view="employees" onclick="closeMobileSidebar()">
           <a href="#"><span class="nav-icon"><i class="fa-solid fa-users"></i></span> الموظفون المسندون</a>
         </li>
@@ -95,6 +96,9 @@
         </li>
         <li class="nav-item" data-view="documents" onclick="closeMobileSidebar()">
           <a href="#"><span class="nav-icon"><i class="fa-solid fa-folder-open"></i></span> جميع المستندات</a>
+        </li>
+        <li class="nav-item" data-view="upload-log" onclick="closeMobileSidebar()">
+          <a href="#"><span class="nav-icon"><i class="fa-solid fa-user-check"></i></span> سجل عمليات الرفع</a>
         </li>
         <li class="nav-item" data-view="expiring" onclick="closeMobileSidebar()">
           <a href="#">
@@ -122,10 +126,25 @@
         <li class="nav-item" data-view="reports" onclick="closeMobileSidebar()">
           <a href="#"><span class="nav-icon"><i class="fa-solid fa-file-invoice"></i></span> التقارير والتصدير</a>
         </li>
+        <li class="nav-item" data-view="supervisors" onclick="closeMobileSidebar()">
+          <a href="#"><span class="nav-icon"><i class="fa-solid fa-bars-progress" style="color: var(--rassco-turquoise);"></i></span> متابعة إنجاز المشرفين</a>
+        </li>
         <li class="nav-item" data-view="settings" onclick="closeMobileSidebar()">
           <a href="#"><span class="nav-icon"><i class="fa-solid fa-gears"></i></span> الإعدادات</a>
         </li>
       </ul>
+
+      <!-- Logged-in User Card -->
+      <div class="sidebar-user-card" id="sidebarUserCard">
+        <div class="sidebar-user-avatar" id="sidebarUserAvatar">؟</div>
+        <div class="sidebar-user-info">
+          <div class="sidebar-user-name" id="sidebarUserName">—</div>
+          <div class="sidebar-user-role">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span id="sidebarUserRole">—</span>
+          </div>
+        </div>
+      </div>
 
       <div class="sidebar-footer">
         <button class="btn-secondary" onclick="handleLogout()" style="width: 100%; justify-content: center; gap: 8px;">
@@ -143,8 +162,11 @@
             <i class="fa-solid fa-bars"></i>
           </button>
           <img src="assets/rassco_logo.png" alt="RASSCO Logo" class="mobile-logo">
-          <div class="header-title">
-            <h2 id="pageTitle">لوحة التحكم المركزية</h2>
+          <div class="header-title" style="display: flex; align-items: center; gap: 10px;">
+            <button id="globalBackBtn" onclick="goBackView()" class="btn-sm btn-secondary" style="display: none; border-radius: 8px; font-weight: 700; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-color); padding: 6px 12px; align-items: center; gap: 6px;" title="الرجوع للصفحة السابقة">
+              <i class="fa-solid fa-arrow-right"></i> رجوع
+            </button>
+            <h2 id="pageTitle" style="margin: 0;">لوحة التحكم المركزية</h2>
           </div>
         </div>
 
@@ -177,7 +199,22 @@
         
         <!-- View 1: Dashboard -->
         <section id="view-dashboard" class="view-page active">
-          <div class="kpi-grid">
+          <!-- Dashboard Hero / Welcome Header -->
+          <div class="dash-hero">
+            <div class="dash-hero-text">
+              <h2 id="dashHeroGreeting">مرحبًا بعودتك 👋</h2>
+              <p id="dashHeroSub">نظرة عامة لحظية على حالة استكمال وثائق الموظفين</p>
+            </div>
+            <div class="dash-hero-meta">
+              <div class="dash-hero-chip"><i class="fa-solid fa-calendar-day"></i> <span id="dashHeroTime">--</span></div>
+              <div class="dash-hero-chip dash-hero-chip-alert" id="dashHeroAlertChip" style="display:none;">
+                <i class="fa-solid fa-triangle-exclamation"></i> <span id="dashHeroAlertText"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dash-section-label"><i class="fa-solid fa-chart-simple"></i> نظرة عامة</div>
+          <div class="kpi-grid kpi-grid-overview">
             <div class="kpi-card">
               <div class="kpi-icon kpi-turquoise"><i class="fa-solid fa-users"></i></div>
               <div class="kpi-info">
@@ -199,6 +236,10 @@
                 <p>إجمالي المناطق</p>
               </div>
             </div>
+          </div>
+
+          <div class="dash-section-label dash-section-label-alert"><i class="fa-solid fa-bell"></i> يتطلب انتباهك</div>
+          <div class="kpi-grid kpi-grid-alerts">
             <div class="kpi-card">
               <div class="kpi-icon kpi-red"><i class="fa-solid fa-file-circle-exclamation"></i></div>
               <div class="kpi-info">
@@ -219,6 +260,38 @@
                 <h3 id="statMissingDocs">1,529</h3>
                 <p>ملفات تحتاج استكمال</p>
               </div>
+            </div>
+          </div>
+
+          <!-- Real-data analytics row: overall completion ring, top regions by real
+               headcount, and a live feed of real backend activity-log entries. -->
+          <div class="dash-analytics-row">
+            <div class="card-box dash-widget">
+              <div class="card-header"><h3><i class="fa-solid fa-chart-pie"></i> نظرة عامة على الإنجاز</h3></div>
+              <div class="dash-completion-widget">
+                <div class="completion-ring-wrap dash-big-ring">
+                  <svg viewBox="0 0 120 120" class="completion-ring">
+                    <circle cx="60" cy="60" r="52" class="completion-ring-track"></circle>
+                    <circle cx="60" cy="60" r="52" class="completion-ring-fill" id="dashRingFill" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+                  </svg>
+                  <span class="completion-ring-text" id="dashRingText">0%</span>
+                </div>
+                <div class="dash-completion-legend">
+                  <div class="dash-legend-item"><span class="dash-legend-dot" style="background:#10B981;"></span> مكتمل <strong id="dashLegendCompleted">0</strong></div>
+                  <div class="dash-legend-item"><span class="dash-legend-dot" style="background:#F59E0B;"></span> قيد التنفيذ <strong id="dashLegendProgress">0</strong></div>
+                  <div class="dash-legend-item"><span class="dash-legend-dot" style="background:#94A3B8;"></span> لم يبدأ <strong id="dashLegendNotStarted">0</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-box dash-widget">
+              <div class="card-header"><h3><i class="fa-solid fa-map-location-dot"></i> أعلى المناطق عدد موظفين</h3></div>
+              <div id="dashTopRegionsList" class="dash-bar-list"></div>
+            </div>
+
+            <div class="card-box dash-widget">
+              <div class="card-header"><h3><i class="fa-solid fa-timeline"></i> آخر النشاطات</h3></div>
+              <div id="dashRecentActivityList" class="dash-activity-list"></div>
             </div>
           </div>
 
@@ -391,7 +464,7 @@
 
               <!-- Card 4: In Progress -->
               <div class="kpi-card" style="padding: 18px 20px; border-radius: var(--radius-md);">
-                <div class="kpi-icon kpi-orange" style="width: 44px; height: 44px; font-size: 18px;"><i class="fa-solid fa-spinner"></i></div>
+                <div class="kpi-icon kpi-orange" style="width: 44px; height: 44px; font-size: 18px;"><i class="fa-solid fa-hourglass-half"></i></div>
                 <div class="kpi-info">
                   <h3 id="supStatInProgress" style="font-size: 22px; font-weight: 900; color: #F59E0B;">0</h3>
                   <p style="font-size: 12px;">قيد العمل</p>
@@ -407,12 +480,18 @@
                 </div>
               </div>
 
-              <!-- Card 6: Completion Rate -->
-              <div class="kpi-card" style="padding: 18px 20px; border-radius: var(--radius-md); border-color: rgba(20, 184, 166, 0.4);">
-                <div class="kpi-icon kpi-turquoise" style="width: 44px; height: 44px; font-size: 18px;"><i class="fa-solid fa-chart-pie"></i></div>
+              <!-- Card 6: Completion Rate — circular progress ring, the "hero" metric -->
+              <div class="kpi-card" style="padding: 18px 20px; border-radius: var(--radius-md); border-color: rgba(20, 184, 166, 0.4); background: linear-gradient(135deg, var(--rassco-turquoise-mint), var(--bg-card));">
+                <div class="completion-ring-wrap">
+                  <svg viewBox="0 0 60 60" class="completion-ring">
+                    <circle cx="30" cy="30" r="26" class="completion-ring-track"></circle>
+                    <circle cx="30" cy="30" r="26" class="completion-ring-fill" id="supRingFill" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+                  </svg>
+                  <span class="completion-ring-text" id="supStatOverallPct">0%</span>
+                </div>
                 <div class="kpi-info">
-                  <h3 id="supStatOverallPct" style="font-size: 22px; font-weight: 900; color: var(--rassco-turquoise-dark);">0%</h3>
-                  <p style="font-size: 12px;">نسبة الإنجاز</p>
+                  <h3 style="font-size: 14px; font-weight: 900; color: var(--text-main);">نسبة الإنجاز الإجمالية</h3>
+                  <p style="font-size: 11px;">من إجمالي الموظفين المسندين لمشرفين حقيقيين</p>
                 </div>
               </div>
 
@@ -422,26 +501,26 @@
             <div class="toolbar-compact">
               <div class="toolbar-group">
                 <select class="toolbar-select" id="supRegionFilter" onchange="handleSupRegionChange()">
-                  <option value="ALL">جميع المناطق ▼</option>
+                  <option value="ALL">جميع المناطق</option>
                 </select>
 
                 <select class="toolbar-select" id="supProjectFilter" onchange="handleSupProjectChange()">
-                  <option value="ALL">جميع المشاريع ▼</option>
+                  <option value="ALL">جميع المشاريع</option>
                 </select>
 
                 <select class="toolbar-select" id="supSupervisorFilter" onchange="renderSupervisorPerformanceView()">
-                  <option value="ALL">جميع المشرفين ▼</option>
+                  <option value="ALL">جميع المشرفين</option>
                 </select>
 
                 <select class="toolbar-select" id="supCompletionFilter" onchange="renderSupervisorPerformanceView()">
-                  <option value="ALL">جميع الحالات ▼</option>
+                  <option value="ALL">جميع الحالات</option>
                   <option value="High">إنجاز عالٍ (80%+)</option>
                   <option value="Medium">إنجاز متوسط (50%-79%)</option>
                   <option value="Low">إنجاز منخفض (أقل من 50%)</option>
                 </select>
 
                 <select class="toolbar-select" id="supActivityFilter" onchange="renderSupervisorPerformanceView()">
-                  <option value="ALL">جميع الأنشطة ▼</option>
+                  <option value="ALL">جميع الأنشطة</option>
                   <option value="Active Today">نشط اليوم</option>
                   <option value="Active This Week">نشط هذا الأسبوع</option>
                   <option value="Inactive">غير نشط</option>
@@ -498,14 +577,26 @@
             <div class="filter-bar">
               <div class="filter-group">
                 <span class="filter-label">المنطقة:</span>
-                <select class="filter-select" id="empRegionFilter" onchange="handleRegionChange('emp')">
-                  <option value="ALL">جميع المناطق (6)</option>
-                </select>
+                <div class="multi-select-wrap" id="empRegionMultiWrap">
+                  <button type="button" class="filter-select multi-select-trigger" onclick="toggleEmpMultiPanel('region')">
+                    <span id="empRegionMultiLabel">جميع المناطق</span> <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i>
+                  </button>
+                  <div class="multi-select-panel" id="empRegionMultiPanel" style="display: none;">
+                    <div class="multi-select-search"><input type="text" placeholder="بحث عن منطقة..." oninput="filterEmpMultiOptions('region', this.value)"></div>
+                    <div class="multi-select-options" id="empRegionMultiOptions"></div>
+                  </div>
+                </div>
 
                 <span class="filter-label">المشروع:</span>
-                <select class="filter-select" id="empProjectFilter" onchange="handleProjectChange('emp')">
-                  <option value="ALL">جميع المشاريع</option>
-                </select>
+                <div class="multi-select-wrap" id="empProjectMultiWrap">
+                  <button type="button" class="filter-select multi-select-trigger" onclick="toggleEmpMultiPanel('project')">
+                    <span id="empProjectMultiLabel">جميع المشاريع</span> <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i>
+                  </button>
+                  <div class="multi-select-panel" id="empProjectMultiPanel" style="display: none;">
+                    <div class="multi-select-search"><input type="text" placeholder="بحث عن مشروع..." oninput="filterEmpMultiOptions('project', this.value)"></div>
+                    <div class="multi-select-options" id="empProjectMultiOptions"></div>
+                  </div>
+                </div>
 
                 <span class="filter-label">حالة التعبئة:</span>
                 <select class="filter-select" id="empFillingFilter" onchange="renderCurrentView()">
@@ -517,6 +608,7 @@
                 </select>
               </div>
               <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" id="btnExportEmployeesExcel" onclick="exportEmployeesToExcel()" style="background: linear-gradient(135deg, #0EA5E9, #0284C7);"><i class="fa-solid fa-file-arrow-down"></i> تصدير Excel</button>
                 <button class="btn-primary" onclick="switchView('data-management')" style="background: linear-gradient(135deg, #10B981, #059669);"><i class="fa-solid fa-file-excel"></i> استيراد Excel</button>
                 <button class="btn-secondary" onclick="openNewEmployeeModal()"><i class="fa-solid fa-user-plus"></i> إضافة موظف</button>
               </div>
@@ -552,10 +644,16 @@
         <!-- View 4: Dedicated Employee Details Page View -->
         <section id="view-employee-details" class="view-page">
           <div class="profile-banner">
+            <div class="profile-avatar-photo" id="detProfilePhotoWrap"></div>
             <div class="profile-title">
-              <button class="btn-secondary" onclick="switchView(state.previousView || 'employees')" style="margin-bottom: 12px; background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.25); color: #FFF;">
-                <i class="fa-solid fa-arrow-right"></i> العودة للقائمة
-              </button>
+              <div style="display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;">
+                <button class="btn-secondary" onclick="goBackView()" style="background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.3); color: #FFF; font-weight: 700; padding: 8px 16px;">
+                  <i class="fa-solid fa-arrow-right"></i> العودة للقائمة (رجوع)
+                </button>
+                <button class="btn-secondary" onclick="deleteActiveEmployeePrompt()" style="background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.5); color: #FFD1D1; font-weight: 700; padding: 8px 16px;" title="حذف الموظف نهائياً">
+                  <i class="fa-solid fa-trash"></i> حذف الموظف
+                </button>
+              </div>
               <h3 id="detEmpName">اسم الموظف</h3>
               <p style="color: #94A3B8;" id="detEmpSubtitle">الرقم الوظيفي: 10001 | المنطقة الوسطى (الرياض) | مشروع النمر</p>
               <div style="margin-top: 8px; font-size: 13px;" id="detEmpAuditorInfo">
@@ -577,6 +675,9 @@
               <span id="detPortalStatusBadge" class="badge-status status-gray" style="font-size: 12px;"><i class="fa-solid fa-globe"></i> البوابة الخارجية: لم تنشأ</span>
             </div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button class="btn-primary" onclick="saveEmployeeDetailsAndStay()" style="background: linear-gradient(135deg, #059669, #047857);">
+                <i class="fa-solid fa-floppy-disk"></i> حفظ التغييرات
+              </button>
               <button class="btn-primary" onclick="saveAndOpenNextIncomplete()" style="background: linear-gradient(135deg, #10B981, #059669);">
                 <i class="fa-solid fa-forward-step"></i> حفظ وفتح الموظف التالي غير المكتمل
               </button>
@@ -610,8 +711,108 @@
             </div>
           </div>
 
-          <!-- Document Cards Grid -->
-          <div class="doc-section-grid">
+          <!-- View Mode Switcher Tabs (Summary Card View vs Edit Form Mode) -->
+          <div class="details-mode-switcher" style="display: flex; gap: 12px; margin-bottom: 24px; background: var(--bg-card); padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+            <button id="btnModeView" class="btn-mode-tab active" onclick="setDetailsViewMode('view')" style="flex: 1; padding: 12px 20px; font-size: 15px; font-weight: 700; border: none; border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--rassco-turquoise); color: #FFF;">
+              <i class="fa-solid fa-address-card" style="font-size: 18px;"></i> 📄 بطاقة عرض الملف الشامل والوثائق
+            </button>
+            <button id="btnModeEdit" class="btn-mode-tab" onclick="setDetailsViewMode('edit')" style="flex: 1; padding: 12px 20px; font-size: 15px; font-weight: 700; border: none; border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; background: transparent; color: var(--text-muted);">
+              <i class="fa-solid fa-user-pen" style="font-size: 18px;"></i> ✏️ تعديل البيانات ورفع الوثائق
+            </button>
+          </div>
+
+          <!-- VIEW MODE 1: READ-ONLY FORMATTED EMPLOYEE PROFILE SUMMARY & GOOGLE DRIVE GALLERY -->
+          <div id="detViewModeSummary" style="display: block; margin-bottom: 24px;">
+
+            <!-- Quick Info Highlights Grid -->
+            <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); padding: 24px; margin-bottom: 24px; box-shadow: var(--shadow-sm);">
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 14px; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+                <h4 style="font-size: 18px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 10px; margin: 0;">
+                  <i class="fa-solid fa-id-card" style="color: var(--rassco-turquoise); font-size: 22px;"></i>
+                  البيانات والمعلومات الأساسية للموظف
+                </h4>
+                <button class="btn-primary" onclick="setDetailsViewMode('edit')" style="padding: 8px 16px; font-size: 13px;">
+                  <i class="fa-solid fa-user-pen"></i> التعديل والرفع
+                </button>
+              </div>
+
+              <!-- 4-column Key Info Grid -->
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid var(--rassco-turquoise); border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">الرقم الوظيفي:</div>
+                  <div style="font-size: 16px; font-weight: 800; color: var(--text-main);" id="viewEmpId">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #3B82F6; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">رقم الإقامة النظامية:</div>
+                  <div style="font-size: 16px; font-weight: 800; color: var(--text-main);" id="viewEmpIqama">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #10B981; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">رقم الجوال المعتمد في أبشر:</div>
+                  <div style="font-size: 16px; font-weight: 800; color: #059669;" id="viewEmpAbsher">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #8B5CF6; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">المسمى الوظيفي:</div>
+                  <div style="font-size: 16px; font-weight: 800; color: var(--text-main);" id="viewEmpJob">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #F59E0B; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">المنطقة الإدارية:</div>
+                  <div style="font-size: 15px; font-weight: 700; color: var(--text-main);" id="viewEmpRegion">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #EC4899; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">المشروع:</div>
+                  <div style="font-size: 15px; font-weight: 700; color: var(--text-main);" id="viewEmpProject">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #6366F1; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">الجنسية:</div>
+                  <div style="font-size: 15px; font-weight: 700; color: var(--text-main);" id="viewEmpNationality">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #F97316; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">رخصة القيادة:</div>
+                  <div style="font-size: 15px; font-weight: 700; color: var(--text-main);" id="viewEmpDriving">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #06B6D4; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">رخصة الفوركلفت:</div>
+                  <div style="font-size: 15px; font-weight: 700; color: var(--text-main);" id="viewEmpForklift">-</div>
+                </div>
+
+                <div style="background: var(--bg-primary); padding: 14px 16px; border-radius: var(--radius-md); border-right: 4px solid #14B8A6; border: 1px solid var(--border-color);">
+                  <div style="font-size: 12px; color: var(--text-muted); font-weight: 600;">استمارة المركبة:</div>
+                  <div style="font-size: 15px; font-weight: 700; color: var(--text-main);" id="viewEmpVehicle">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Documents & Images Organized View Gallery -->
+            <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); padding: 24px; box-shadow: var(--shadow-sm);">
+              <div style="border-bottom: 2px solid var(--border-color); padding-bottom: 14px; margin-bottom: 20px;">
+                <h4 style="font-size: 18px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 10px; margin: 0;">
+                  <i class="fa-solid fa-images" style="color: var(--rassco-turquoise); font-size: 22px;"></i>
+                  معرض الوثائق والصور المرفوعة على Google Drive
+                </h4>
+                <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+                  عرض منسق ومنظم كلياً للصور والوثائق المرفوعة للموظف مع روابط الفتح المباشر بـ Google Drive.
+                </p>
+              </div>
+
+              <!-- 2x2 Gallery Grid -->
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;" id="viewDocumentsGalleryGrid">
+                <!-- Dynamically rendered by renderEmployeeProfileSummary -->
+              </div>
+            </div>
+
+          </div>
+
+          <!-- VIEW MODE 2: EDIT FORM & FILE UPLOAD GRID -->
+          <div id="detModeEdit" style="display: none;">
+            <div class="doc-section-grid">
 
             <!-- Absher Number & Contact Card -->
             <div class="doc-card" style="grid-column: 1 / -1; background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(6, 182, 212, 0.05)); border: 1.5px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-lg);">
@@ -636,6 +837,46 @@
               </div>
             </div>
 
+            <!-- Region & Project Card -->
+            <div class="doc-card" style="grid-column: 1 / -1;">
+              <div class="doc-card-header">
+                <h4><i class="fa-solid fa-map-location-dot" style="color: var(--rassco-turquoise);"></i> المنطقة والمشروع</h4>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>المنطقة / المدينة:</label>
+                  <select class="form-control" id="detRegion" onchange="updateDetProjectOptions()"></select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>المشروع:</label>
+                  <input type="text" class="form-control" id="detProject" list="detProjectListOptions" placeholder="اختر من القائمة أو اكتب مشروعًا جديدًا" onfocus="this.dataset.prevValue = this.value; this.value = '';" onblur="if (!this.value.trim()) this.value = this.dataset.prevValue || '';">
+                  <datalist id="detProjectListOptions"></datalist>
+                </div>
+              </div>
+            </div>
+
+            <!-- Personal Photo Card -->
+            <div class="doc-card">
+              <div class="doc-card-header">
+                <h4><i class="fa-solid fa-user" style="color: var(--rassco-turquoise);"></i> الصورة الشخصية</h4>
+                <span id="detPhotoBadge"></span>
+              </div>
+              <!-- Persistent Image Preview -->
+              <div class="doc-preview-box" id="detPhotoPreviewBox">
+                <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> لا توجد صورة مرفوعة</span>
+              </div>
+              <div class="form-group">
+                <label>تحديث/استبدال الصورة الشخصية (Google Drive):</label>
+                <div class="file-input-row">
+                  <input type="file" class="form-control" id="detPhotoFile" accept="image/*">
+                  <button type="button" class="btn-paste" onclick="armPasteTarget('detPhotoFile','detPhotoPreviewBox','PersonalPhoto','admin')" title="لصق صورة من الحافظة (Ctrl+V)"><i class="fa-solid fa-paste"></i></button>
+                </div>
+              </div>
+              <button class="btn-primary" onclick="uploadSpecificDoc('PersonalPhoto')" style="width: 100%; margin-top: 12px; justify-content: center;">
+                <i class="fa-solid fa-cloud-arrow-up"></i> رفع الصورة الشخصية إلى Google Drive
+              </button>
+            </div>
+
             <!-- Iqama Card -->
             <div class="doc-card">
               <div class="doc-card-header">
@@ -658,7 +899,10 @@
 
               <div class="form-group">
                 <label>تحديث/استبدال صورة الإقامة (Google Drive):</label>
-                <input type="file" class="form-control" id="detIqamaFile" accept=".jpg,.jpeg,.png,.pdf">
+                <div class="file-input-row">
+                  <input type="file" class="form-control" id="detIqamaFile" accept="image/*,.pdf,.heic">
+                  <button type="button" class="btn-paste" onclick="armPasteTarget('detIqamaFile','detIqamaPreviewBox','Iqama','admin')" title="لصق صورة من الحافظة (Ctrl+V)"><i class="fa-solid fa-paste"></i></button>
+                </div>
               </div>
               <button class="btn-primary" onclick="uploadSpecificDoc('Iqama')" style="width: 100%; margin-top: 12px; justify-content: center;">
                 <i class="fa-solid fa-cloud-arrow-up"></i> رفع وصيانة الإقامة إلى Google Drive
@@ -686,7 +930,10 @@
 
               <div class="form-group">
                 <label>تحديث/استبدال الجواز (Google Drive):</label>
-                <input type="file" class="form-control" id="detPassFile" accept=".jpg,.jpeg,.png,.pdf">
+                <div class="file-input-row">
+                  <input type="file" class="form-control" id="detPassFile" accept="image/*,.pdf,.heic">
+                  <button type="button" class="btn-paste" onclick="armPasteTarget('detPassFile','detPassPreviewBox','Passport','admin')" title="لصق صورة من الحافظة (Ctrl+V)"><i class="fa-solid fa-paste"></i></button>
+                </div>
               </div>
               <button class="btn-primary" onclick="uploadSpecificDoc('Passport')" style="width: 100%; margin-top: 12px; justify-content: center;">
                 <i class="fa-solid fa-cloud-arrow-up"></i> رفع وصيانة الجواز إلى Google Drive
@@ -710,7 +957,7 @@
                 </div>
               </div>
 
-              <div id="detDrvFields" style="display: none;">
+              <div id="detDrvFields" style="display: block;">
                 <div class="form-group" style="margin-bottom: 10px;">
                   <label>رقم الرخصة:</label>
                   <input type="text" class="form-control" id="detDrvNo">
@@ -724,7 +971,10 @@
                 </div>
                 <div class="form-group">
                   <label>تحديث رخصة القيادة (Google Drive):</label>
-                  <input type="file" class="form-control" id="detDrvFile" accept=".jpg,.jpeg,.png,.pdf">
+                  <div class="file-input-row">
+                    <input type="file" class="form-control" id="detDrvFile" accept="image/*,.pdf,.heic">
+                    <button type="button" class="btn-paste" onclick="armPasteTarget('detDrvFile','detDrvPreviewBox','Driving License','admin')" title="لصق صورة من الحافظة (Ctrl+V)"><i class="fa-solid fa-paste"></i></button>
+                  </div>
                 </div>
                 <button class="btn-primary" onclick="uploadSpecificDoc('Driving License')" style="width: 100%; margin-top: 12px; justify-content: center;">
                   <i class="fa-solid fa-cloud-arrow-up"></i> رفع رخصة القيادة إلى Google Drive
@@ -749,7 +999,7 @@
                 </div>
               </div>
 
-              <div id="detFlFields" style="display: none;">
+              <div id="detFlFields" style="display: block;">
                 <div class="form-group" style="margin-bottom: 10px;">
                   <label>رقم الرخصة:</label>
                   <input type="text" class="form-control" id="detFlNo">
@@ -763,10 +1013,55 @@
                 </div>
                 <div class="form-group">
                   <label>تحديث رخصة الفوركلفت (Google Drive):</label>
-                  <input type="file" class="form-control" id="detFlFile" accept=".jpg,.jpeg,.png,.pdf">
+                  <div class="file-input-row">
+                    <input type="file" class="form-control" id="detFlFile" accept="image/*,.pdf,.heic">
+                    <button type="button" class="btn-paste" onclick="armPasteTarget('detFlFile','detFlPreviewBox','Forklift License','admin')" title="لصق صورة من الحافظة (Ctrl+V)"><i class="fa-solid fa-paste"></i></button>
+                  </div>
                 </div>
                 <button class="btn-primary" onclick="uploadSpecificDoc('Forklift License')" style="width: 100%; margin-top: 12px; justify-content: center;">
                   <i class="fa-solid fa-cloud-arrow-up"></i> رفع رخصة الفوركلفت إلى Google Drive
+                </button>
+              </div>
+            </div>
+
+            <!-- Vehicle License Card (رخصة السير / استمارة المركبة — collected by the employee portal, also editable here) -->
+            <div class="doc-card">
+              <div class="doc-card-header">
+                <h4><i class="fa-solid fa-car" style="color: var(--rassco-turquoise);"></i> استمارة المركبة (رخصة السير)</h4>
+                <span id="detVehBadge"></span>
+              </div>
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label>تتوفر استمارة مركبة؟</label>
+                <div class="toggle-group">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="detVehAvail" onchange="toggleDetLicenseFields()">
+                    <span class="slider"></span>
+                  </label>
+                  <span id="detVehAvailLabel">لا يوجد</span>
+                </div>
+              </div>
+
+              <div id="detVehFields" style="display: block;">
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label>رقم الاستمارة:</label>
+                  <input type="text" class="form-control" id="detVehNo">
+                </div>
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label>تاريخ الانتهاء:</label>
+                  <input type="date" class="form-control" id="detVehExp">
+                </div>
+                <div class="doc-preview-box" id="detVehPreviewBox">
+                  <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> لا توجد صورة مرفوعة</span>
+                </div>
+                <div class="form-group">
+                  <label>تحديث استمارة المركبة (Google Drive):</label>
+                  <div class="file-input-row">
+                    <input type="file" class="form-control" id="detVehFile" accept="image/*,.pdf,.heic">
+                    <button type="button" class="btn-paste" onclick="armPasteTarget('detVehFile','detVehPreviewBox','VehicleLicense','admin')" title="لصق صورة من الحافظة (Ctrl+V)"><i class="fa-solid fa-paste"></i></button>
+                  </div>
+                </div>
+                <button class="btn-primary" onclick="uploadSpecificDoc('VehicleLicense')" style="width: 100%; margin-top: 12px; justify-content: center;">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> رفع استمارة المركبة إلى Google Drive
                 </button>
               </div>
             </div>
@@ -786,24 +1081,225 @@
 
         <!-- View 5: Documents -->
         <section id="view-documents" class="view-page">
+          <!-- Real counts, computed from actual uploaded documents (GET /api/excel/export,
+               already scoped server-side to this account's real access) — not placeholders. -->
+          <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 22px;">
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-turquoise"><i class="fa-solid fa-folder-open"></i></div>
+              <div class="kpi-info">
+                <h3 id="docsStatTotalEmps">0</h3>
+                <p>موظف رفع مستندات</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-green"><i class="fa-solid fa-circle-check"></i></div>
+              <div class="kpi-info">
+                <h3 id="docsStatComplete">0</h3>
+                <p>ملف مكتمل بالكامل</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-orange"><i class="fa-solid fa-hourglass-half"></i></div>
+              <div class="kpi-info">
+                <h3 id="docsStatPartial">0</h3>
+                <p>ملف برفع جزئي</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-purple"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+              <div class="kpi-info">
+                <h3 id="docsStatTotalFiles">0</h3>
+                <p>إجمالي الملفات على Drive</p>
+              </div>
+            </div>
+          </div>
+
           <div class="card-box">
             <div class="card-header">
-              <h3>سجل الوثائق والمستندات المرفوعة</h3>
+              <h3>الموظفون الذين رفعوا مستنداتهم على Google Drive</h3>
+              <div class="card-header-actions">
+                <button class="btn-primary" id="btnExportDocumentsExcel" onclick="exportDocumentsToExcel()" style="background: linear-gradient(135deg, #10B981, #059669);">
+                  <i class="fa-solid fa-file-excel"></i> تصدير Excel
+                </button>
+              </div>
             </div>
+            <p style="color: var(--text-muted); margin-bottom: 16px; font-size: 13px;">
+              كل صف يعرض موظفًا حقيقيًا رفع مستندًا واحدًا على الأقل، وأنواع الوثائق الفعلية المرفوعة له. اضغط على اسمه أو زر التفاصيل لفتح ملفه الكامل ومراجعة بياناته.
+            </p>
+
+            <!-- Region/Project filters — same filter-bar pattern used on the dashboard/
+                 employees/supervisors pages. Options are populated from the real
+                 employees who actually have uploaded documents (not the whole company
+                 region list), so every option here always returns at least one row. -->
+            <div class="filter-bar">
+              <div class="filter-group">
+                <span class="filter-label">المنطقة:</span>
+                <select class="filter-select" id="docsRegionFilter" onchange="handleDocumentsFilterChange()">
+                  <option value="ALL">جميع المناطق</option>
+                </select>
+
+                <span class="filter-label">المشروع:</span>
+                <select class="filter-select" id="docsProjectFilter" onchange="handleDocumentsFilterChange()">
+                  <option value="ALL">جميع المشاريع</option>
+                </select>
+
+                <button onclick="resetDocumentsFilters()" style="padding: 8px 14px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; font-size: 12px; font-family: inherit; display: flex; align-items: center; gap: 6px; transition: all 0.2s;" onmouseover="this.style.borderColor='var(--rassco-turquoise)';this.style.color='var(--rassco-turquoise)'" onmouseout="this.style.borderColor='var(--border-color)';this.style.color='var(--text-muted)'">
+                  <i class="fa-solid fa-rotate-left"></i> إعادة تعيين الفلاتر
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive table-desktop-view">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>اسم الموظف</th>
+                    <th>المنطقة</th>
+                    <th>المشروع</th>
+                    <th>المستندات المرفوعة</th>
+                    <th>حالة الاكتمال</th>
+                    <th>آخر رفع</th>
+                    <th>الإجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="documentsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Upload Activity Log — who uploaded each document, not just what was
+             uploaded. Real x-user-name/x-user-role-label headers are attached to every
+             upload request (see currentUserAuthHeaders() and handlePortalFileSelect())
+             and stored on the document record; uploads made before this existed show
+             a disclosed "غير مسجل (رفع سابق)" rather than guessing. -->
+        <section id="view-upload-log" class="view-page">
+          <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 22px;">
+            <div class="card-box" style="border: 1.5px solid var(--rassco-turquoise); background: linear-gradient(135deg, rgba(20, 184, 166, 0.06), transparent); padding: 20px; display: flex; align-items: center; gap: 16px;">
+              <div class="completion-ring-wrap" style="width: 60px; height: 60px;">
+                <svg viewBox="0 0 60 60" class="completion-ring">
+                  <circle cx="30" cy="30" r="26" class="completion-ring-track"></circle>
+                  <circle cx="30" cy="30" r="26" class="completion-ring-fill" id="uplogRingFill" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+                </svg>
+                <span class="completion-ring-text" id="uplogRingText">0%</span>
+              </div>
+              <div>
+                <div style="font-size: 13px; font-weight: 800; color: var(--text-muted);">نسبة تحديد هوية الرافع</div>
+                <div style="font-size: 11px; color: var(--text-dim); margin-top: 2px;">من إجمالي عمليات الرفع المسجَّلة</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-turquoise"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+              <div class="kpi-info">
+                <h3 id="uplogStatTotal">0</h3>
+                <p>إجمالي عمليات الرفع</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-green"><i class="fa-solid fa-user-check"></i></div>
+              <div class="kpi-info">
+                <h3 id="uplogStatIdentified">0</h3>
+                <p>رفع بواسطة مستخدم معروف</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-orange"><i class="fa-solid fa-question"></i></div>
+              <div class="kpi-info">
+                <h3 id="uplogStatUnknown">0</h3>
+                <p>رفع سابق غير مسجَّل المصدر</p>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-purple"><i class="fa-solid fa-users"></i></div>
+              <div class="kpi-info">
+                <h3 id="uplogStatActiveUploaders">0</h3>
+                <p>مستخدمون نشطون في الرفع</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Region → Project real-data breakdown: employees per project, how many
+               have real uploads on record, and how many genuinely don't yet — computed
+               from the same real document buckets as the rest of this page (never from
+               calculateCompletionLocal()'s Iqama_Expiry_Date-style guesswork), so a
+               project never shows someone as still missing after they've uploaded. -->
+          <div class="card-box">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-diagram-project" style="color: var(--rassco-turquoise);"></i> التغطية حسب المنطقة والمشروع</h3>
+            </div>
+            <p style="color: var(--text-muted); margin-bottom: 16px; font-size: 13px;">
+              اختر منطقة لعرض المشاريع المرتبطة بها، وعدد الموظفين في كل مشروع، وكم منهم رفع بياناته فعليًا على Google Drive وكم تبقّى.
+            </p>
+
+            <div class="filter-bar">
+              <div class="filter-group">
+                <span class="filter-label">المنطقة:</span>
+                <select class="filter-select" id="uplogRegionFilter" onchange="handleUploadLogRegionChange()">
+                  <option value="ALL">جميع المناطق</option>
+                </select>
+
+                <span class="filter-label">المشروع:</span>
+                <select class="filter-select" id="uplogProjectFilter" onchange="handleUploadLogFilterChange()">
+                  <option value="ALL">جميع المشاريع</option>
+                </select>
+
+                <button onclick="resetUploadLogFilters()" style="padding: 8px 14px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; font-size: 12px; font-family: inherit; display: flex; align-items: center; gap: 6px; transition: all 0.2s;" onmouseover="this.style.borderColor='var(--rassco-turquoise)';this.style.color='var(--rassco-turquoise)'" onmouseout="this.style.borderColor='var(--border-color)';this.style.color='var(--text-muted)'">
+                  <i class="fa-solid fa-rotate-left"></i> إعادة تعيين الفلاتر
+                </button>
+              </div>
+            </div>
+
             <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>المنطقة</th>
+                    <th>المشروع</th>
+                    <th>عدد الموظفين</th>
+                    <th>رفعوا بياناتهم</th>
+                    <th>المتبقي</th>
+                    <th>نسبة التغطية</th>
+                  </tr>
+                </thead>
+                <tbody id="uploadLogBreakdownTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="card-header">
+              <h3>سجل عمليات رفع المستندات — من رفع ماذا</h3>
+            </div>
+            <p style="color: var(--text-muted); margin-bottom: 16px; font-size: 13px;">
+              كل صف يعرض مستندًا واحدًا رُفع فعليًا على Google Drive، واسم المستخدم (مشرف أو الموظف نفسه عبر البوابة) الذي قام بعملية الرفع. العمليات السابقة لتفعيل هذا التسجيل تظهر كـ"رفع سابق غير مسجَّل". يحترم هذا الجدول فلتر المنطقة/المشروع أعلاه.
+            </p>
+
+            <div class="filter-bar">
+              <div class="filter-group">
+                <span class="filter-label">المستخدم:</span>
+                <select class="filter-select" id="uplogUploaderFilter" onchange="handleUploadLogFilterChange()">
+                  <option value="ALL">جميع المستخدمين</option>
+                </select>
+
+                <button onclick="resetUploadLogFilters()" style="padding: 8px 14px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; font-size: 12px; font-family: inherit; display: flex; align-items: center; gap: 6px; transition: all 0.2s;" onmouseover="this.style.borderColor='var(--rassco-turquoise)';this.style.color='var(--rassco-turquoise)'" onmouseout="this.style.borderColor='var(--border-color)';this.style.color='var(--text-muted)'">
+                  <i class="fa-solid fa-rotate-left"></i> إعادة تعيين الفلاتر
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive table-desktop-view">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>اسم الموظف</th>
                     <th>نوع الوثيقة</th>
-                    <th>رقم الوثيقة</th>
-                    <th>تاريخ الانتهاء</th>
-                    <th>الحالة</th>
-                    <th>المستند</th>
-                    <th>تاريخ الرفع</th>
+                    <th>رُفع بواسطة</th>
+                    <th>الصفة</th>
+                    <th>تاريخ ووقت الرفع</th>
+                    <th>الملف</th>
                   </tr>
                 </thead>
-                <tbody id="documentsTbody"></tbody>
+                <tbody id="uploadLogTbody"></tbody>
               </table>
             </div>
           </div>
@@ -939,12 +1435,31 @@
 
         <!-- View 11: Reports -->
         <section id="view-reports" class="view-page">
+          <!-- Real access-scope indicator — makes it explicit (and verifiable at a
+               glance) that the export button below only pulls the employees this
+               logged-in account is actually authorized to see, not the whole company;
+               see filterEmployeesByUserScope() in dbService.js for the server-side
+               enforcement this reflects. -->
+          <div class="card-box" style="border: 1.5px solid var(--rassco-turquoise); background: linear-gradient(135deg, rgba(20, 184, 166, 0.06), transparent); margin-bottom: 22px;">
+            <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+              <div class="kpi-icon kpi-turquoise" style="flex-shrink: 0;"><i class="fa-solid fa-user-shield"></i></div>
+              <div style="flex: 1; min-width: 220px;">
+                <div style="font-size: 12.5px; color: var(--text-muted); font-weight: 700; margin-bottom: 3px;">نطاق التقرير الحالي حسب صلاحياتك</div>
+                <div class="report-scope-text" style="font-size: 15px; font-weight: 800; color: var(--text-main);">جارٍ التحميل...</div>
+              </div>
+              <div style="text-align: center;">
+                <div class="report-scope-count" style="font-size: 24px; font-weight: 900; color: var(--rassco-turquoise-dark); line-height: 1;">0</div>
+                <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; margin-top: 2px;">موظف ضمن نطاقك</div>
+              </div>
+            </div>
+          </div>
+
           <div class="card-box">
             <div class="card-header">
               <h3>تقارير الوثائق والمناطق وتصدير Excel</h3>
               <button class="btn-primary" onclick="exportReportsCSV()"><i class="fa-solid fa-file-excel"></i> تصدير تقرير Excel / CSV</button>
             </div>
-            <p style="color: var(--text-muted);">يمكنك استخراج تقارير تفصيلية حسب المنطقة، المشروع، أو المشرف.</p>
+            <p style="color: var(--text-muted);">يمكنك استخراج تقارير تفصيلية حسب المنطقة، المشروع، أو المشرف. يصدّر الملف بيانات نطاقك المعروض أعلاه فقط — بنفس التصميم الاحترافي وروابط Google Drive الحقيقية.</p>
           </div>
         </section>
 
@@ -973,7 +1488,24 @@
 
         <!-- View 13: Data Management & Template-Aware Import/Export -->
         <section id="view-data-management" class="view-page">
-          
+
+          <!-- Extra PIN lock in front of this page — see verifyDataManagementPin() /
+               showDataManagementLock() in app.js. Covers the whole viewport (fixed +
+               high z-index) rather than wrapping the page's content, so nothing about
+               the rest of this section needs to change. -->
+          <div id="dataMgmtLockOverlay" style="display: none; position: fixed; inset: 0; z-index: 9999; background: var(--bg-primary); align-items: center; justify-content: center; padding: 20px;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 32px; max-width: 380px; width: 100%; text-align: center; box-shadow: var(--shadow-main);">
+              <i class="fa-solid fa-lock" style="font-size: 36px; color: var(--rassco-turquoise); margin-bottom: 16px;"></i>
+              <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 8px;">صفحة محمية</h3>
+              <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">أدخل الرقم السري للوصول إلى إدارة واستيراد بيانات الموظفين</p>
+              <input type="password" id="dataMgmtPinInput" class="form-control" placeholder="الرقم السري" style="text-align: center; margin-bottom: 12px;" onkeydown="if(event.key==='Enter') verifyDataManagementPin();">
+              <div id="dataMgmtPinError" style="display: none; color: #EF4444; font-size: 12px; margin-bottom: 12px;"></div>
+              <button class="btn-primary" onclick="verifyDataManagementPin()" style="width: 100%; justify-content: center;">
+                <i class="fa-solid fa-unlock"></i> دخول
+              </button>
+            </div>
+          </div>
+
           <!-- Card 1: Excel Template Aware Import Section -->
           <div class="card-box">
             <div class="card-header">
@@ -1069,7 +1601,13 @@
             <p style="color: var(--text-muted); margin-bottom: 18px;">
               يستخرج النظام ملف Excel حقيقي (.xlsx) يحافظ على هيكل وتنسيق القالب الأصلي للملف بالإضافة إلى أعمدة المتابعة اللحظية وحالات الوثائق ورخص القيادة والفوركلفت والمشرفين المنفذين للتعديلات.
             </p>
-            <button class="btn-primary" id="btnExportExcel" onclick="exportDataToOfficialExcel()"><i class="fa-solid fa-file-excel"></i> تصدير كافة البيانات إلى Excel (.xlsx)</button>
+            <div style="display: flex; align-items: center; gap: 10px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 16px; font-size: 12.5px;">
+              <i class="fa-solid fa-user-shield" style="color: var(--rassco-turquoise);"></i>
+              <span style="color: var(--text-muted); font-weight: 700;">النطاق:</span>
+              <span class="report-scope-text" style="font-weight: 800; color: var(--text-main);">جارٍ التحميل...</span>
+              <span style="margin-right: auto; color: var(--rassco-turquoise-dark); font-weight: 900;"><span class="report-scope-count">0</span> موظف</span>
+            </div>
+            <button class="btn-primary" id="btnExportExcel" onclick="exportDataToOfficialExcel()"><i class="fa-solid fa-file-excel"></i> تصدير بيانات نطاقك إلى Excel (.xlsx)</button>
           </div>
 
           <!-- Card 3: Data Management & Cleanup Danger Zone (Super Admin Only) -->
@@ -1096,14 +1634,21 @@
         <!-- View 12: External Employee Self-Service Portal (بوابة استكمال بيانات الموظف) -->
         <section id="view-employee-portal" class="view-page">
           <div class="portal-container" style="max-width: 680px; margin: 0 auto; padding: 24px 16px;">
-            
+
+            <!-- Language Toggle -->
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+              <button id="portalLangToggleBtn" onclick="togglePortalLanguage()" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; background: var(--bg-card); border: 1.5px solid var(--rassco-turquoise); color: var(--rassco-turquoise-dark); border-radius: 20px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: var(--shadow-sm);">
+                <i class="fa-solid fa-language"></i> English
+              </button>
+            </div>
+
             <!-- Portal Header -->
             <div style="text-align: center; margin-bottom: 28px; background: var(--bg-card); padding: 28px 20px; border-radius: var(--radius-xl); border: 1px solid var(--border-color); box-shadow: var(--shadow-main);">
               <img src="assets/rassco_logo.png" alt="RASSCO Logo" style="max-width: 180px; max-height: 50px; object-fit: contain; margin-bottom: 12px;">
-              <h2 style="font-size: 22px; font-weight: 900; color: var(--text-main); margin-bottom: 6px;">بوابة استكمال بيانات ومستندات الموظف</h2>
-              <p style="font-size: 13px; color: var(--text-muted); font-weight: 600;">شركة راس السعودية المحدودة (RAS SAUDI COMPANY LTD)</p>
+              <h2 data-i18n="pageTitle" style="font-size: 22px; font-weight: 900; color: var(--text-main); margin-bottom: 6px;">بوابة استكمال بيانات ومستندات الموظف</h2>
+              <p data-i18n="companyName" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">شركة راس السعودية المحدودة (RAS SAUDI COMPANY LTD)</p>
               <div style="margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; background: var(--rassco-turquoise-light); color: var(--rassco-turquoise-dark); border-radius: 20px; font-size: 12px; font-weight: 700;">
-                <i class="fa-solid fa-shield-halved"></i> نظام إلكتروني آمن ومطابق للتنظيمات
+                <i class="fa-solid fa-shield-halved"></i> <span data-i18n="secureBadge">نظام إلكتروني آمن ومطابق للتنظيمات</span>
               </div>
             </div>
 
@@ -1113,26 +1658,26 @@
                 <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--rassco-turquoise-light); color: var(--rassco-turquoise-dark); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 14px;">
                   <i class="fa-solid fa-user-lock"></i>
                 </div>
-                <h3 style="font-size: 18px; font-weight: 800; color: var(--text-main); margin-bottom: 8px;">التحقق من هوية الموظف</h3>
-                <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+                <h3 data-i18n="verifyTitle" style="font-size: 18px; font-weight: 800; color: var(--text-main); margin-bottom: 8px;">التحقق من هوية الموظف</h3>
+                <p data-i18n="verifyDesc" style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                   يرجى إدخال رقم الإقامة الخاص بك للتحقق من الهوية واستكمال بيانات الملف والوثائق المطلوبة.
                 </p>
               </div>
 
               <div id="portalVerifyErrorMsg" style="display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #EF4444; padding: 12px 16px; border-radius: var(--radius-md); font-size: 13px; font-weight: 700; margin-bottom: 18px; text-align: center;">
-                <i class="fa-solid fa-triangle-exclamation"></i> تعذر التحقق من البيانات المدخلة. يرجى التأكد من رقم الإقامة والمحاولة مرة أخرى.
+                <i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="errVerifyFailed">تعذر التحقق من البيانات المدخلة. يرجى التأكد من رقم الإقامة والمحاولة مرة أخرى.</span>
               </div>
 
               <div class="form-group" style="margin-bottom: 20px;">
-                <label style="font-weight: 800; font-size: 14px; margin-bottom: 8px; display: block;">رقم الإقامة النظامي (10 أرقام):</label>
+                <label data-i18n="iqamaLabel" style="font-weight: 800; font-size: 14px; margin-bottom: 8px; display: block;">رقم الإقامة النظامي (10 أرقام):</label>
                 <div class="input-with-icon">
                   <i class="fa-solid fa-id-card input-icon"></i>
-                  <input type="text" id="portalIqamaInput" placeholder="أدخل رقم الإقامة هنا..." maxlength="10" inputmode="numeric" style="font-size: 18px !important; letter-spacing: 1px;">
+                  <input type="text" id="portalIqamaInput" data-i18n-placeholder="iqamaPlaceholder" placeholder="أدخل رقم الإقامة هنا..." maxlength="10" inputmode="numeric" style="font-size: 18px !important; letter-spacing: 1px;">
                 </div>
               </div>
 
               <button class="btn-primary" id="portalVerifyBtn" onclick="verifyPortalIqama()" style="width: 100%; min-height: 48px; font-size: 16px; justify-content: center; background: linear-gradient(135deg, var(--rassco-turquoise) 0%, var(--rassco-turquoise-dark) 100%); box-shadow: var(--shadow-turquoise);">
-                <i class="fa-solid fa-arrow-left"></i> متابعة واستكمال البيانات
+                <i class="fa-solid fa-arrow-left"></i> <span data-i18n="verifyBtn">متابعة واستكمال البيانات</span>
               </button>
             </div>
 
@@ -1145,20 +1690,20 @@
                     <h3 id="portalEmpName" style="font-size: 20px; font-weight: 900; color: var(--text-main);">-</h3>
                     <p style="font-size: 13px; color: var(--text-muted); font-weight: 700; margin-top: 2px;" id="portalEmpSub">-</p>
                   </div>
-                  <span class="badge-status status-blue" style="font-size: 11px;"><i class="fa-solid fa-lock"></i> بيانات رسمية محمية</span>
+                  <span class="badge-status status-blue" style="font-size: 11px;"><i class="fa-solid fa-lock"></i> <span data-i18n="protectedData">بيانات رسمية محمية</span></span>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; font-size: 12px; border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 8px;">
-                  <div><strong style="color: var(--text-muted);">المنطقة:</strong> <span id="portalEmpRegion" style="color: var(--text-main); font-weight: 700;">-</span></div>
-                  <div><strong style="color: var(--text-muted);">المشروع:</strong> <span id="portalEmpProject" style="color: var(--text-main); font-weight: 700;">-</span></div>
-                  <div><strong style="color: var(--text-muted);">المشرف المسؤول:</strong> <span id="portalEmpSupervisor" style="color: var(--text-main); font-weight: 700;">-</span></div>
-                  <div><strong style="color: var(--text-muted);">الجنسية:</strong> <span id="portalEmpNationality" style="color: var(--text-main); font-weight: 700;">-</span></div>
+                  <div><strong data-i18n="regionLabel" style="color: var(--text-muted);">المنطقة:</strong> <span id="portalEmpRegion" style="color: var(--text-main); font-weight: 700;">-</span></div>
+                  <div><strong data-i18n="projectLabel" style="color: var(--text-muted);">المشروع:</strong> <span id="portalEmpProject" style="color: var(--text-main); font-weight: 700;">-</span></div>
+                  <div><strong data-i18n="supervisorLabel" style="color: var(--text-muted);">المشرف المسؤول:</strong> <span id="portalEmpSupervisor" style="color: var(--text-main); font-weight: 700;">-</span></div>
+                  <div><strong data-i18n="nationalityLabel" style="color: var(--text-muted);">الجنسية:</strong> <span id="portalEmpNationality" style="color: var(--text-main); font-weight: 700;">-</span></div>
                 </div>
               </div>
 
               <!-- Re-upload Warning Alert (if requested) -->
               <div id="portalReuploadAlert" style="display: none; background: rgba(245, 158, 11, 0.12); border: 1.5px solid #F59E0B; padding: 14px 18px; border-radius: var(--radius-md); margin-bottom: 22px;">
                 <h4 style="color: #D97706; font-size: 14px; font-weight: 800; margin-bottom: 4px;">
-                  <i class="fa-solid fa-triangle-exclamation"></i> مطلوب إعادة رفع مستند
+                  <i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="reuploadTitle">مطلوب إعادة رفع مستند</span>
                 </h4>
                 <p id="portalReuploadReason" style="font-size: 13px; color: var(--text-main); font-weight: 600;">-</p>
               </div>
@@ -1166,49 +1711,49 @@
               <!-- Section 1: Editable Absher Number -->
               <div style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color);">
                 <h4 style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-bottom: 12px;">
-                  <i class="fa-solid fa-mobile-screen-button" style="color: var(--rassco-turquoise);"></i> 1. البيانات النصية المتاحة للتحديث
+                  <i class="fa-solid fa-mobile-screen-button" style="color: var(--rassco-turquoise);"></i> <span data-i18n="section1Title">1. البيانات النصية المتاحة للتحديث</span>
                 </h4>
                 <div class="form-group">
-                  <label style="font-weight: 700; font-size: 13px;">رقم الجوال المعتمد في أبشر (Absher Number): <span style="color: red;">*</span></label>
+                  <label data-i18n="absherLabel" style="font-weight: 700; font-size: 13px;">رقم الجوال المعتمد في أبشر (Absher Number): <span style="color: red;">*</span></label>
                   <div class="input-with-icon">
                     <i class="fa-solid fa-phone input-icon"></i>
-                    <input type="text" id="portalAbsherInput" placeholder="05XXXXXXXX" maxlength="10" inputmode="numeric" style="font-size: 16px !important;">
+                    <input type="text" id="portalAbsherInput" placeholder="05XXXXXXXX" maxlength="10" inputmode="numeric" style="font-size: 16px !important;" onblur="autoSavePortalAbsherNumber()">
                   </div>
-                  <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">ملاحظة: هذا الحقل هو الوحيد المتاح للتعديل من قِبلك كقيمة نصية.</span>
+                  <span data-i18n="absherNote" style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">ملاحظة: هذا الحقل هو الوحيد المتاح للتعديل من قِبلك كقيمة نصية.</span>
                 </div>
               </div>
 
               <!-- Section 2: Optional Licenses Availability Toggles -->
               <div style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color);">
                 <h4 style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-bottom: 14px;">
-                  <i class="fa-solid fa-sliders" style="color: var(--rassco-turquoise);"></i> 2. تحديد توفر الرخص والمستندات الاختيارية
+                  <i class="fa-solid fa-sliders" style="color: var(--rassco-turquoise);"></i> <span data-i18n="section2Title">2. تحديد توفر الرخص والمستندات الاختيارية</span>
                 </h4>
 
                 <div style="display: flex; flex-direction: column; gap: 14px;">
                   <!-- Driving License Toggle -->
                   <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-primary); padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <span style="font-size: 14px; font-weight: 700;"><i class="fa-solid fa-id-card-clip" style="color: var(--rassco-turquoise);"></i> هل لديك رخصة قيادة؟</span>
+                    <span style="font-size: 14px; font-weight: 700;"><i class="fa-solid fa-id-card-clip" style="color: var(--rassco-turquoise);"></i> <span data-i18n="hasDrivingLicense">هل لديك رخصة قيادة؟</span></span>
                     <select id="portalDrivingToggle" onchange="togglePortalDocCard('DrivingLicense')" style="width: 100px; font-size: 14px !important; padding: 6px 10px; min-height: 38px;">
-                      <option value="No">لا</option>
-                      <option value="Yes">نعم</option>
+                      <option value="No" data-i18n="no">لا</option>
+                      <option value="Yes" data-i18n="yes">نعم</option>
                     </select>
                   </div>
 
                   <!-- Vehicle License Toggle -->
                   <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-primary); padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <span style="font-size: 14px; font-weight: 700;"><i class="fa-solid fa-car" style="color: var(--rassco-turquoise);"></i> هل لديك رخصة سير / استمارة مركبة؟</span>
+                    <span style="font-size: 14px; font-weight: 700;"><i class="fa-solid fa-car" style="color: var(--rassco-turquoise);"></i> <span data-i18n="hasVehicleLicense">هل لديك رخصة سير / استمارة مركبة؟</span></span>
                     <select id="portalVehicleToggle" onchange="togglePortalDocCard('VehicleLicense')" style="width: 100px; font-size: 14px !important; padding: 6px 10px; min-height: 38px;">
-                      <option value="No">لا</option>
-                      <option value="Yes">نعم</option>
+                      <option value="No" data-i18n="no">لا</option>
+                      <option value="Yes" data-i18n="yes">نعم</option>
                     </select>
                   </div>
 
                   <!-- Forklift License Toggle -->
                   <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-primary); padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <span style="font-size: 14px; font-weight: 700;"><i class="fa-solid fa-truck-ramp-box" style="color: var(--rassco-turquoise);"></i> هل لديك رخصة تشغيل فوركلفت (Forklift)؟</span>
+                    <span style="font-size: 14px; font-weight: 700;"><i class="fa-solid fa-truck-ramp-box" style="color: var(--rassco-turquoise);"></i> <span data-i18n="hasForkliftLicense">هل لديك رخصة تشغيل فوركلفت (Forklift)؟</span></span>
                     <select id="portalForkliftToggle" onchange="togglePortalDocCard('ForkliftLicense')" style="width: 100px; font-size: 14px !important; padding: 6px 10px; min-height: 38px;">
-                      <option value="No">لا</option>
-                      <option value="Yes">نعم</option>
+                      <option value="No" data-i18n="no">لا</option>
+                      <option value="Yes" data-i18n="yes">نعم</option>
                     </select>
                   </div>
                 </div>
@@ -1217,69 +1762,117 @@
               <!-- Section 3: Document Cards Upload Grid -->
               <div style="margin-bottom: 28px;">
                 <h4 style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-bottom: 16px;">
-                  <i class="fa-solid fa-cloud-arrow-up" style="color: var(--rassco-turquoise);"></i> 3. رفع وصور المستندات المطلوبة
+                  <i class="fa-solid fa-cloud-arrow-up" style="color: var(--rassco-turquoise);"></i> <span data-i18n="section3Title">3. رفع وصور المستندات المطلوبة</span>
                 </h4>
 
                 <div style="display: flex; flex-direction: column; gap: 16px;">
-                  
+
+                  <!-- 0. Personal Photo Upload Card -->
+                  <div class="doc-card" style="margin-bottom: 0;">
+                    <div class="doc-card-header">
+                      <h4><i class="fa-solid fa-user" style="color: var(--rassco-turquoise);"></i> <span data-i18n="personalPhotoDocTitle">الصورة الشخصية (إلزامي)</span></h4>
+                      <span id="portalPhotoStatusBadge" class="badge-status status-red" data-i18n="notUploaded">لم يتم الرفع</span>
+                    </div>
+                    <div class="doc-preview-box" id="portalPhotoPreviewBox" style="margin-bottom: 12px;">
+                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> <span data-i18n="noImageUploaded">لا توجد صورة مرفوعة</span></span>
+                    </div>
+                    <input type="file" id="portalPhotoFileInput" accept=".jpg,.jpeg,.png" style="display: none;" onchange="handlePortalFileSelect('PersonalPhoto', this)">
+                    <div style="display: flex; gap: 8px;">
+                      <button class="btn-primary" onclick="triggerPortalFileSelect('PersonalPhoto')" style="flex: 1; justify-content: center; min-height: 44px;">
+                        <i class="fa-solid fa-upload"></i> <span id="portalPhotoBtnText" data-i18n="uploadPhotoBtn">رفع الصورة الشخصية</span>
+                      </button>
+                      <button type="button" class="btn-paste" onclick="armPasteTarget('portalPhotoFileInput','portalPhotoPreviewBox','PersonalPhoto','portal')" title="لصق صورة من الحافظة (Ctrl+V)" style="min-height: 44px;"><i class="fa-solid fa-paste"></i></button>
+                    </div>
+                  </div>
+
                   <!-- 1. Iqama Upload Card (Required) -->
                   <div class="doc-card" style="margin-bottom: 0;">
                     <div class="doc-card-header">
-                      <h4><i class="fa-solid fa-id-card" style="color: var(--rassco-turquoise);"></i> صورة الإقامة (إلزامي)</h4>
-                      <span id="portalIqamaStatusBadge" class="badge-status status-red">لم يتم الرفع</span>
+                      <h4><i class="fa-solid fa-id-card" style="color: var(--rassco-turquoise);"></i> <span data-i18n="iqamaDocTitle">صورة الإقامة (إلزامي)</span></h4>
+                      <span id="portalIqamaStatusBadge" class="badge-status status-red" data-i18n="notUploaded">لم يتم الرفع</span>
                     </div>
                     <div class="doc-preview-box" id="portalIqamaPreviewBox" style="margin-bottom: 12px;">
-                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> لا توجد صورة مرفوعة</span>
+                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> <span data-i18n="noImageUploaded">لا توجد صورة مرفوعة</span></span>
                     </div>
                     <input type="file" id="portalIqamaFileInput" accept=".jpg,.jpeg,.png,.pdf" style="display: none;" onchange="handlePortalFileSelect('Iqama', this)">
-                    <button class="btn-primary" onclick="triggerPortalFileSelect('Iqama')" style="width: 100%; justify-content: center; min-height: 44px;">
-                      <i class="fa-solid fa-upload"></i> <span id="portalIqamaBtnText">رفع صورة الإقامة</span>
-                    </button>
+                    <div style="display: flex; gap: 8px;">
+                      <button class="btn-primary" onclick="triggerPortalFileSelect('Iqama')" style="flex: 1; justify-content: center; min-height: 44px;">
+                        <i class="fa-solid fa-upload"></i> <span id="portalIqamaBtnText" data-i18n="uploadIqamaBtn">رفع صورة الإقامة</span>
+                      </button>
+                      <button type="button" class="btn-paste" onclick="armPasteTarget('portalIqamaFileInput','portalIqamaPreviewBox','Iqama','portal')" title="لصق صورة من الحافظة (Ctrl+V)" style="min-height: 44px;"><i class="fa-solid fa-paste"></i></button>
+                    </div>
+                  </div>
+
+                  <!-- 1b. Passport Upload Card (Required) -->
+                  <div class="doc-card" style="margin-bottom: 0;">
+                    <div class="doc-card-header">
+                      <h4><i class="fa-solid fa-passport" style="color: var(--rassco-turquoise);"></i> <span data-i18n="passportDocTitle">صورة جواز السفر (إلزامي)</span></h4>
+                      <span id="portalPassportStatusBadge" class="badge-status status-red" data-i18n="notUploaded">لم يتم الرفع</span>
+                    </div>
+                    <div class="doc-preview-box" id="portalPassportPreviewBox" style="margin-bottom: 12px;">
+                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> <span data-i18n="noImageUploaded">لا توجد صورة مرفوعة</span></span>
+                    </div>
+                    <input type="file" id="portalPassportFileInput" accept=".jpg,.jpeg,.png,.pdf" style="display: none;" onchange="handlePortalFileSelect('Passport', this)">
+                    <div style="display: flex; gap: 8px;">
+                      <button class="btn-primary" onclick="triggerPortalFileSelect('Passport')" style="flex: 1; justify-content: center; min-height: 44px;">
+                        <i class="fa-solid fa-upload"></i> <span id="portalPassportBtnText" data-i18n="uploadPassportBtn">رفع صورة الجواز</span>
+                      </button>
+                      <button type="button" class="btn-paste" onclick="armPasteTarget('portalPassportFileInput','portalPassportPreviewBox','Passport','portal')" title="لصق صورة من الحافظة (Ctrl+V)" style="min-height: 44px;"><i class="fa-solid fa-paste"></i></button>
+                    </div>
                   </div>
 
                   <!-- 2. Driving License Upload Card (Optional) -->
                   <div class="doc-card" id="portalDrivingCard" style="display: none; margin-bottom: 0;">
                     <div class="doc-card-header">
-                      <h4><i class="fa-solid fa-id-card-clip" style="color: var(--rassco-turquoise);"></i> صورة رخصة القيادة</h4>
-                      <span id="portalDrivingStatusBadge" class="badge-status status-red">لم يتم الرفع</span>
+                      <h4><i class="fa-solid fa-id-card-clip" style="color: var(--rassco-turquoise);"></i> <span data-i18n="drivingDocTitle">صورة رخصة القيادة</span></h4>
+                      <span id="portalDrivingStatusBadge" class="badge-status status-red" data-i18n="notUploaded">لم يتم الرفع</span>
                     </div>
                     <div class="doc-preview-box" id="portalDrivingPreviewBox" style="margin-bottom: 12px;">
-                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> لا توجد صورة مرفوعة</span>
+                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> <span data-i18n="noImageUploaded">لا توجد صورة مرفوعة</span></span>
                     </div>
                     <input type="file" id="portalDrivingFileInput" accept=".jpg,.jpeg,.png,.pdf" style="display: none;" onchange="handlePortalFileSelect('DrivingLicense', this)">
-                    <button class="btn-primary" onclick="triggerPortalFileSelect('DrivingLicense')" style="width: 100%; justify-content: center; min-height: 44px;">
-                      <i class="fa-solid fa-upload"></i> <span id="portalDrivingBtnText">رفع صورة رخصة القيادة</span>
-                    </button>
+                    <div style="display: flex; gap: 8px;">
+                      <button class="btn-primary" onclick="triggerPortalFileSelect('DrivingLicense')" style="flex: 1; justify-content: center; min-height: 44px;">
+                        <i class="fa-solid fa-upload"></i> <span id="portalDrivingBtnText" data-i18n="uploadDrivingBtn">رفع صورة رخصة القيادة</span>
+                      </button>
+                      <button type="button" class="btn-paste" onclick="armPasteTarget('portalDrivingFileInput','portalDrivingPreviewBox','DrivingLicense','portal')" title="لصق صورة من الحافظة (Ctrl+V)" style="min-height: 44px;"><i class="fa-solid fa-paste"></i></button>
+                    </div>
                   </div>
 
                   <!-- 3. Vehicle License Upload Card (Optional) -->
                   <div class="doc-card" id="portalVehicleCard" style="display: none; margin-bottom: 0;">
                     <div class="doc-card-header">
-                      <h4><i class="fa-solid fa-car" style="color: var(--rassco-turquoise);"></i> صورة رخصة السير / استمارة المركبة</h4>
-                      <span id="portalVehicleStatusBadge" class="badge-status status-red">لم يتم الرفع</span>
+                      <h4><i class="fa-solid fa-car" style="color: var(--rassco-turquoise);"></i> <span data-i18n="vehicleDocTitle">صورة رخصة السير / استمارة المركبة</span></h4>
+                      <span id="portalVehicleStatusBadge" class="badge-status status-red" data-i18n="notUploaded">لم يتم الرفع</span>
                     </div>
                     <div class="doc-preview-box" id="portalVehiclePreviewBox" style="margin-bottom: 12px;">
-                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> لا توجد صورة مرفوعة</span>
+                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> <span data-i18n="noImageUploaded">لا توجد صورة مرفوعة</span></span>
                     </div>
                     <input type="file" id="portalVehicleFileInput" accept=".jpg,.jpeg,.png,.pdf" style="display: none;" onchange="handlePortalFileSelect('VehicleLicense', this)">
-                    <button class="btn-primary" onclick="triggerPortalFileSelect('VehicleLicense')" style="width: 100%; justify-content: center; min-height: 44px;">
-                      <i class="fa-solid fa-upload"></i> <span id="portalVehicleBtnText">رفع صورة رخصة السير</span>
-                    </button>
+                    <div style="display: flex; gap: 8px;">
+                      <button class="btn-primary" onclick="triggerPortalFileSelect('VehicleLicense')" style="flex: 1; justify-content: center; min-height: 44px;">
+                        <i class="fa-solid fa-upload"></i> <span id="portalVehicleBtnText" data-i18n="uploadVehicleBtn">رفع صورة رخصة السير</span>
+                      </button>
+                      <button type="button" class="btn-paste" onclick="armPasteTarget('portalVehicleFileInput','portalVehiclePreviewBox','VehicleLicense','portal')" title="لصق صورة من الحافظة (Ctrl+V)" style="min-height: 44px;"><i class="fa-solid fa-paste"></i></button>
+                    </div>
                   </div>
 
                   <!-- 4. Forklift License Upload Card (Optional) -->
                   <div class="doc-card" id="portalForkliftCard" style="display: none; margin-bottom: 0;">
                     <div class="doc-card-header">
-                      <h4><i class="fa-solid fa-truck-ramp-box" style="color: var(--rassco-turquoise);"></i> صورة رخصة الفوركلفت</h4>
-                      <span id="portalForkliftStatusBadge" class="badge-status status-red">لم يتم الرفع</span>
+                      <h4><i class="fa-solid fa-truck-ramp-box" style="color: var(--rassco-turquoise);"></i> <span data-i18n="forkliftDocTitle">صورة رخصة الفوركلفت</span></h4>
+                      <span id="portalForkliftStatusBadge" class="badge-status status-red" data-i18n="notUploaded">لم يتم الرفع</span>
                     </div>
                     <div class="doc-preview-box" id="portalForkliftPreviewBox" style="margin-bottom: 12px;">
-                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> لا توجد صورة مرفوعة</span>
+                      <span style="color: var(--text-dim); font-size: 13px;"><i class="fa-solid fa-image"></i> <span data-i18n="noImageUploaded">لا توجد صورة مرفوعة</span></span>
                     </div>
                     <input type="file" id="portalForkliftFileInput" accept=".jpg,.jpeg,.png,.pdf" style="display: none;" onchange="handlePortalFileSelect('ForkliftLicense', this)">
-                    <button class="btn-primary" onclick="triggerPortalFileSelect('ForkliftLicense')" style="width: 100%; justify-content: center; min-height: 44px;">
-                      <i class="fa-solid fa-upload"></i> <span id="portalForkliftBtnText">رفع صورة رخصة الفوركلفت</span>
-                    </button>
+                    <div style="display: flex; gap: 8px;">
+                      <button class="btn-primary" onclick="triggerPortalFileSelect('ForkliftLicense')" style="flex: 1; justify-content: center; min-height: 44px;">
+                        <i class="fa-solid fa-upload"></i> <span id="portalForkliftBtnText" data-i18n="uploadForkliftBtn">رفع صورة رخصة الفوركلفت</span>
+                      </button>
+                      <button type="button" class="btn-paste" onclick="armPasteTarget('portalForkliftFileInput','portalForkliftPreviewBox','ForkliftLicense','portal')" title="لصق صورة من الحافظة (Ctrl+V)" style="min-height: 44px;"><i class="fa-solid fa-paste"></i></button>
+                    </div>
                   </div>
 
                 </div>
@@ -1287,7 +1880,7 @@
 
               <!-- Submit Final Button -->
               <button class="btn-primary" id="portalSubmitBtn" onclick="submitEmployeePortal()" style="width: 100%; min-height: 52px; font-size: 17px; font-weight: 900; justify-content: center; background: linear-gradient(135deg, #10B981, #059669); box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);">
-                <i class="fa-solid fa-paper-plane"></i> إرسال البيانات والمستندات للمشرف
+                <i class="fa-solid fa-paper-plane"></i> <span id="portalSubmitBtnText" data-i18n="submitBtn">إرسال البيانات والمستندات للمشرف</span>
               </button>
             </div>
 
@@ -1296,17 +1889,17 @@
               <div style="width: 80px; height: 80px; border-radius: 50%; background: rgba(16, 185, 129, 0.12); color: #10B981; display: inline-flex; align-items: center; justify-content: center; font-size: 40px; margin-bottom: 18px;">
                 <i class="fa-solid fa-circle-check"></i>
               </div>
-              <h3 style="font-size: 22px; font-weight: 900; color: var(--text-main); margin-bottom: 8px;">تم تحديث بياناتك وإرسال المستندات بنجاح</h3>
-              <p style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px;">
+              <h3 data-i18n="successTitle" style="font-size: 22px; font-weight: 900; color: var(--text-main); margin-bottom: 8px;">تم تحديث بياناتك وإرسال المستندات بنجاح</h3>
+              <p data-i18n="successDesc" style="font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px;">
                 تم إرسال التحديث والمستندات المرفوعة إلى المشرف المختص للمراجعة والاعتماد النهائيين.
               </p>
 
               <div style="display: inline-block; background: var(--bg-primary); padding: 14px 24px; border-radius: var(--radius-lg); border: 1px solid var(--border-color); margin-bottom: 24px;">
-                <span style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">رقم مرجع الطلب (Submission ID):</span>
+                <span data-i18n="refIdLabel" style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">رقم مرجع الطلب (Submission ID):</span>
                 <strong id="portalSubmissionIdTag" style="font-size: 18px; color: var(--rassco-turquoise-dark); letter-spacing: 1px;">-</strong>
               </div>
 
-              <div style="font-size: 12px; color: var(--text-muted);">
+              <div data-i18n="closeNote" style="font-size: 12px; color: var(--text-muted);">
                 يمكنك إغلاق هذه الصفحة الآن. شكراً لك!
               </div>
             </div>
@@ -1679,6 +2272,11 @@
             <div style="font-size: 16px; font-weight: 900; color: var(--text-main);" id="drawerSupName">اسم المشرف</div>
             <div style="font-size: 12px; color: var(--text-dim);" id="drawerSupEmail">email@rassco.com.sa</div>
             <div style="font-size: 11px; color: var(--rassco-turquoise-dark); font-weight: 700; margin-top: 2px;" id="drawerSupRole">مشرف منطقة</div>
+            <!-- Region/project tags — populated with tagListHTML() so an account scoped
+                 to dozens of regions shows "first 3 + overflow badge" instead of the
+                 raw comma-joined list dumped inline (which used to blow the header out
+                 to a wall of unreadable text). -->
+            <div id="drawerSupScope"></div>
           </div>
         </div>
         <button class="modal-close" onclick="closeSupervisorDrawer()">&times;</button>
@@ -1692,10 +2290,10 @@
             <span style="font-size: 13px; font-weight: 800; color: var(--text-muted);">نسبة الإنجاز الإجمالية</span>
             <span style="font-size: 18px; font-weight: 900; color: var(--rassco-turquoise-dark);" id="drawerCompletionPct">75%</span>
           </div>
-          <div class="progress-bar-bg" style="height: 10px; border-radius: 5px;">
-            <div class="progress-bar-fill" id="drawerProgressBar" style="width: 75%; border-radius: 5px;"></div>
-          </div>
-          
+          <!-- Segmented completed(green)/in-progress(orange) bar, same as the table row
+               — filled in by JS (openSupervisorDrawer) via className + innerHTML. -->
+          <div class="segmented-bar" id="drawerProgressBar"></div>
+
           <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; text-align: center;">
             <div style="background: var(--bg-card); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
               <div style="font-size: 14px; font-weight: 900;" id="drawerAssigned">0</div>
@@ -1873,5 +2471,14 @@
   </div>
 
   <script src="app.js"></script>
+  <script>
+    // Registers the PWA service worker — only enables "Add to Home Screen"/installable
+    // behavior; never blocks the page if it fails (older browsers, no HTTPS in dev, etc.)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

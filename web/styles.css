@@ -75,6 +75,15 @@
   font-family: var(--font-main);
 }
 
+/* html also needs overflow-x:hidden, not just body: the off-canvas mobile sidebar
+   is position:fixed and translateX()'d out of view, but fixed elements aren't
+   clipped by an ancestor's overflow — only html's own overflow setting stops the
+   page's root scroll container from being able to scroll to reveal it, which on
+   narrow screens was shifting/clipping the whole page layout sideways. */
+html {
+  overflow-x: hidden;
+}
+
 body {
   direction: rtl;
   background-color: var(--bg-primary);
@@ -372,6 +381,77 @@ body {
   font-weight: 800;
 }
 
+/* Logged-in User Card — sits just above the logout button */
+.sidebar-user-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 14px 12px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, var(--rassco-turquoise-mint), var(--bg-card));
+  border: 1px solid var(--rassco-turquoise-light);
+  border-radius: var(--radius-lg);
+  transition: box-shadow 0.2s ease;
+}
+
+.sidebar-user-card:hover {
+  box-shadow: 0 4px 14px var(--rassco-turquoise-glow);
+}
+
+.sidebar-user-avatar {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--rassco-turquoise), var(--rassco-turquoise-dark));
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 16px;
+  box-shadow: 0 4px 12px var(--rassco-turquoise-glow);
+}
+
+.sidebar-user-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-user-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-role {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rassco-turquoise-dark);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --rassco-turquoise-mint/-light are near-white and only defined once for light mode
+   (see :root) — left as-is they'd paint a washed-out pale corner into the dark navy
+   sidebar, so this card gets its own translucent-turquoise treatment in dark mode. */
+[data-theme="dark"] .sidebar-user-card {
+  background: rgba(20, 184, 166, 0.1);
+  border-color: rgba(20, 184, 166, 0.3);
+}
+
+[data-theme="dark"] .sidebar-user-role {
+  color: var(--rassco-turquoise);
+}
+
 .sidebar-footer {
   padding: 18px 14px;
   border-top: 1px solid var(--border-color);
@@ -536,10 +616,255 @@ body {
   letter-spacing: -0.5px;
 }
 
+/* Circular completion-rate ring — pure SVG, no chart library needed */
+.completion-ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.completion-ring {
+  width: 56px;
+  height: 56px;
+  transform: rotate(-90deg);
+}
+
+.completion-ring-track {
+  fill: none;
+  stroke: var(--border-color);
+  stroke-width: 5;
+}
+
+.completion-ring-fill {
+  fill: none;
+  stroke: var(--rassco-turquoise);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.completion-ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--rassco-turquoise-dark);
+}
+
 .kpi-info p {
   font-size: 13px;
   color: var(--text-muted);
   font-weight: 700;
+}
+
+/* ==========================================================================
+   Dashboard Redesign — hero header, grouped KPI sections, real-data analytics row
+   ========================================================================== */
+.dash-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: linear-gradient(135deg, var(--rassco-turquoise-deep), var(--rassco-turquoise-dark));
+  border-radius: var(--radius-lg);
+  padding: 22px 26px;
+  margin-bottom: 26px;
+  box-shadow: var(--shadow-main);
+  position: relative;
+  overflow: hidden;
+}
+
+.dash-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 90% -20%, rgba(255, 255, 255, 0.18), transparent 60%);
+  pointer-events: none;
+}
+
+.dash-hero-text { position: relative; z-index: 1; }
+
+.dash-hero-text h2 {
+  color: #FFFFFF;
+  font-size: 21px;
+  font-weight: 900;
+  margin: 0 0 4px;
+}
+
+.dash-hero-text p {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.dash-hero-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+
+.dash-hero-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dash-hero-chip-alert {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.dash-section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  letter-spacing: 0.2px;
+}
+
+.dash-section-label i { color: var(--rassco-turquoise); }
+.dash-section-label-alert i { color: #F97316; }
+
+.kpi-grid-overview { margin-bottom: 26px; }
+.kpi-grid-alerts { margin-bottom: 32px; }
+
+.dash-analytics-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1.2fr;
+  gap: 22px;
+  margin-bottom: 28px;
+  align-items: stretch;
+}
+
+.dash-widget {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-widget .card-header { margin-bottom: 16px; padding-bottom: 12px; }
+.dash-widget .card-header h3 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.dash-widget .card-header h3 i { color: var(--rassco-turquoise); }
+
+.dash-completion-widget {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex: 1;
+}
+
+.dash-big-ring, .dash-big-ring .completion-ring { width: 120px; height: 120px; }
+.dash-big-ring .completion-ring-text { font-size: 24px; }
+
+.dash-completion-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.dash-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dash-legend-item strong { margin-right: auto; color: var(--text-main); font-size: 15px; }
+.dash-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+.dash-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  justify-content: center;
+}
+
+.dash-bar-row-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 5px;
+}
+
+.dash-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-bar-value { color: var(--rassco-turquoise-dark); font-weight: 800; flex-shrink: 0; }
+.dash-bar-track { height: 7px; background: var(--bg-primary); border-radius: 4px; overflow: hidden; }
+
+.dash-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--rassco-turquoise), var(--rassco-turquoise-dark));
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+.dash-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  overflow-y: auto;
+  max-height: 230px;
+}
+
+.dash-activity-item { display: flex; gap: 10px; align-items: flex-start; }
+
+.dash-activity-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.dash-act-green { background: rgba(16, 185, 129, 0.12); color: #10B981; }
+.dash-act-red { background: rgba(239, 68, 68, 0.12); color: #EF4444; }
+.dash-act-blue { background: rgba(59, 130, 246, 0.12); color: #3B82F6; }
+.dash-act-turquoise { background: var(--rassco-turquoise-light); color: var(--rassco-turquoise-dark); }
+.dash-act-gray { background: rgba(148, 163, 184, 0.15); color: #64748B; }
+
+.dash-activity-text { font-size: 12.5px; font-weight: 700; color: var(--text-main); line-height: 1.4; }
+.dash-activity-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.dash-empty-note { text-align: center; color: var(--text-muted); font-size: 12.5px; padding: 20px 0; margin: auto; }
+
+@media (max-width: 1100px) {
+  .dash-analytics-row { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 767px) {
+  .dash-analytics-row { grid-template-columns: 1fr; }
+  .dash-hero { flex-direction: column; align-items: flex-start; }
+  .dash-completion-widget { flex-direction: column; text-align: center; }
+  .dash-completion-legend { width: 100%; }
 }
 
 /* Card Box */
@@ -619,6 +944,88 @@ body {
 
 .filter-select:focus {
   border-color: var(--rassco-turquoise);
+}
+
+/* Multi-select region/project filter (Employees page) — a button that opens a
+   checkbox-list panel, instead of a native <select> which can only ever hold one value. */
+.multi-select-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.multi-select-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+  text-align: right;
+  justify-content: space-between;
+}
+
+.multi-select-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 500;
+  width: 260px;
+  max-width: 90vw;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-main);
+  padding: 10px;
+}
+
+.multi-select-search {
+  margin-bottom: 8px;
+}
+
+.multi-select-search input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-primary);
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.multi-select-search input:focus {
+  border-color: var(--rassco-turquoise);
+}
+
+.multi-select-options {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.multi-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.multi-select-option:hover {
+  background: var(--bg-primary);
+}
+
+.multi-select-option input {
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.multi-select-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 6px 0;
 }
 
 /* RASSCO Primary Button */
@@ -715,6 +1122,27 @@ body {
 .badge-missing { background: rgba(100, 116, 139, 0.12); color: #64748B; border: 1px solid rgba(100, 116, 139, 0.3); }
 .badge-na { background: rgba(148, 163, 184, 0.12); color: #64748B; }
 
+/* .badge-status/.status-* — used across the Portal, Employee Details and Supervisor
+   drawer for role/state pills (e.g. class="badge-status status-blue"), but never
+   actually had a CSS definition anywhere — every one of those badges was rendering as
+   plain unstyled text with no background, color or padding. */
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.status-blue   { background: rgba(59, 130, 246, 0.12);  color: #3B82F6; border: 1px solid rgba(59, 130, 246, 0.3); }
+.status-green  { background: rgba(16, 185, 129, 0.12);  color: #10B981; border: 1px solid rgba(16, 185, 129, 0.3); }
+.status-orange { background: rgba(249, 115, 22, 0.12);  color: #F97316; border: 1px solid rgba(249, 115, 22, 0.3); }
+.status-red    { background: rgba(239, 68, 68, 0.12);   color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+.status-gray   { background: rgba(100, 116, 139, 0.12); color: #64748B; border: 1px solid rgba(100, 116, 139, 0.3); }
+.status-purple { background: rgba(139, 92, 246, 0.12);  color: #8B5CF6; border: 1px solid rgba(139, 92, 246, 0.3); }
+
 /* Progress Bar */
 .progress-container {
   display: flex;
@@ -739,6 +1167,28 @@ body {
   transition: width 0.4s ease;
 }
 
+/* Segmented completed/in-progress bar (supervisor performance table) — an honest,
+   at-a-glance read of the real split, not just a single "how far along" fill: the
+   green segment is completed, the orange is in progress, and whatever's left
+   unfilled (against the neutral track) is not started yet. */
+.segmented-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border-color);
+}
+
+.segmented-bar-completed {
+  background: #10B981;
+  transition: width 0.4s ease;
+}
+
+.segmented-bar-progress {
+  background: #F59E0B;
+  transition: width 0.4s ease;
+}
+
 .progress-text {
   font-size: 12px;
   font-weight: 800;
@@ -755,7 +1205,43 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap; /* let title + completion badge drop to their own line instead of overflowing on tablet-width screens (768-1024px, before the phone column-stack below kicks in) */
+  gap: 20px;
   box-shadow: var(--shadow-main);
+}
+
+.profile-title {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.profile-badges {
+  flex-shrink: 0;
+}
+
+/* Real uploaded Personal Photo (proxied from Google Drive) shown prominently in the
+   Employee Details header banner — falls back to plain initials text (set by
+   updateProfileBannerPhoto() in app.js) when no photo has been uploaded yet. */
+.profile-avatar-photo {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 184, 166, 0.18);
+  border: 2.5px solid rgba(20, 184, 166, 0.45);
+  font-size: 26px;
+  font-weight: 900;
+  color: #FFFFFF;
+}
+
+.profile-avatar-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .profile-title h3 {
@@ -763,6 +1249,13 @@ body {
   font-weight: 900;
   margin-bottom: 6px;
   letter-spacing: -0.4px;
+  overflow-wrap: break-word;
+  word-break: break-word; /* long employee names wrap instead of forcing horizontal overflow */
+}
+
+#detEmpSubtitle,
+#detEmpAuditorInfo {
+  overflow-wrap: break-word;
 }
 
 .doc-section-grid {
@@ -816,6 +1309,52 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Paste-to-upload — while a card is "armed" (armPasteTarget() in app.js), a pulsing
+   turquoise outline shows which one a Ctrl+V will land in, since only one card can be
+   the clipboard's target at a time. */
+.paste-armed {
+  outline: 2px dashed var(--rassco-turquoise);
+  outline-offset: 3px;
+  animation: pasteArmedPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pasteArmedPulse {
+  0%, 100% { outline-color: var(--rassco-turquoise); }
+  50% { outline-color: rgba(20, 184, 166, 0.25); }
+}
+
+/* Wraps a file <input> with a small paste-from-clipboard button beside it. */
+.file-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-input-row .form-control {
+  flex: 1;
+}
+
+.btn-paste {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  background: var(--bg-primary);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--rassco-turquoise-dark);
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-paste:hover {
+  background: var(--rassco-turquoise-light);
+  border-color: var(--rassco-turquoise);
 }
 
 /* Toast Container */
@@ -1332,6 +1871,18 @@ html[dir="rtl"] .drawer-panel {
   margin-top: 10px;
 }
 
+/* Hidden by default (desktop) — the ≤767px media query below flips this back to
+   flex. ensureMobileCardsContainer() in app.js also sets an inline display:none when
+   it CREATES a container from scratch, but a container already present as a static
+   HTML placeholder (e.g. #dashboardMobileCards) skips that branch entirely and was
+   left relying on .mobile-cards-container's unconditional `display: flex` above —
+   rendering full duplicate employee cards stacked under the desktop table on every
+   screen size, not just mobile. This base rule makes the hidden-until-mobile behavior
+   hold regardless of how the container was created. */
+.cards-mobile-view {
+  display: none;
+}
+
 .mobile-card-item {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
@@ -1630,6 +2181,21 @@ html[dir="rtl"] .drawer-panel {
     font-size: 20px;
   }
 
+  /* View/Edit mode switcher tabs: stack instead of squeezing two long labels
+     side-by-side into ~half the screen width each (they're plain inline-styled
+     flex:1 buttons in the HTML, not .btn-primary, so they need their own rule
+     here — see #btnModeView / #btnModeEdit in index.html). */
+  .details-mode-switcher {
+    flex-direction: column !important;
+  }
+
+  #btnModeView,
+  #btnModeEdit {
+    flex: none !important;
+    width: 100%;
+    white-space: normal;
+  }
+
   /* Modal Full Width on Mobile */
   .modal-container {
     width: calc(100% - 16px);
@@ -1667,6 +2233,16 @@ html[dir="rtl"] .drawer-panel {
 @media (max-width: 479px) {
   .kpi-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* The document gallery on Employee Details sets a 320px column floor inline
+     (grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)) on
+     #viewDocumentsGalleryGrid) — on the narrowest real phones (320-374px) that
+     floor is wider than the viewport itself once page padding is subtracted,
+     forcing horizontal scroll. Inline styles beat this stylesheet on specificity,
+     so this needs !important to actually win. */
+  #viewDocumentsGalleryGrid {
+    grid-template-columns: 1fr !important;
   }
 
   .header-title h2 {
