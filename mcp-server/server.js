@@ -24,6 +24,9 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+// Node.js 18 does not expose `crypto` as a global — the MCP SDK's StreamableHTTPServerTransport
+// calls crypto.randomUUID() without importing it, so we polyfill it here.
+if (!global.crypto) global.crypto = crypto.webcrypto;
 const express = require('express');
 const { z } = require('zod');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
